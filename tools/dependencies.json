@@ -1,12 +1,12 @@
 {
   "nhddl": {
     "url": "https://github.com/dnunezx/nhddl-luna.git",
-    "revision": "f9774c5249965827d658686bc9c5063f55092f0a",
+    "revision": "d2ceff798f951a0ae12b8dc2a150eb356f495cc9",
     "recursive": true
   },
   "neutrino": {
     "url": "https://github.com/dnunezx/neutrino-luna.git",
-    "revision": "669acaa3838770481e4f9b5a708c133c3a4e7278"
+    "revision": "34949a6b528a370e81d034dd1d4641f3cfb78dd9"
   },
   "opl": {
     "url": "https://github.com/dnunezx/Open-PS2-Loader.git",
