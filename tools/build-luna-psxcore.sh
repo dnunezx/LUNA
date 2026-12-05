@@ -62,7 +62,7 @@ if [ -z "${NP_BDMA_MODULE_DIR:-}" ]; then
   sh "$workspace/tools/fetch-psxcore-drivers.sh" "$NP_BDMA_MODULE_DIR"
   export NP_BDMA_MODULE_DIR
 fi
-make -C "$core" runtime NP_IGR_RETURN=1 NP_CD_SWAP=1 \
+make -C "$core" runtime NP_IGR_RETURN=1 NP_CD_SWAP=1 NP_MMCE_READONLY=1 \
   NP_IGR_RETURN_PATH="$igr_return_path"
 runtime_elf="$core/build/runtime/psxcore.elf"
 if [ ! -f "$runtime_elf" ]; then
@@ -72,12 +72,19 @@ if [ ! -f "$runtime_elf" ]; then
   echo "Standalone PSXCore ELF is missing: $runtime_elf" >&2
   exit 1
 fi
+for option in --physical-card0-write --mmce-card0-write; do
+  if ! LC_ALL=C grep -aqF -- "$option" "$runtime_elf"; then
+    echo "PSXCore runtime is missing writable PS1 card support: $option" >&2
+    exit 1
+  fi
+done
 cmake -S "$frontend" -B "$build_dir" \
   -DCMAKE_BUILD_TYPE=Release \
   -DENABLE_PRINTF=OFF \
   -DLUNA_EMULATOR_BUILD="$emulator_build" \
   -DLUNA_ENABLE_PSXCORE=ON \
   -DLUNA_PSXCORE_DEVELOPMENT="$development" \
+  -DLUNA_PSXCORE_RETURN_PATH="$igr_return_path" \
   -DLUNA_PSXCORE_SOURCE_DIR="$core"
 cmake --build "$build_dir" --parallel 2
 # Build a host-side integration utility from LUNA's actual production validator.
@@ -101,7 +108,7 @@ compiler_version="$("$PS2DEV/ee/bin/mips64r5900el-ps2-elf-gcc" -dumpfullversion)
     printf 'psxcore_revision=%s\n' "$core_revision"
     printf 'runtime_source=%s\n' "$runtime_source"
     if [ "$runtime_source" = matching-checkout ]; then
-      printf 'igr_return=ON\ndisc_swapping=ON\nigr_return_path=%s\n' "$igr_return_path"
+      printf 'igr_return=ON\ndisc_swapping=ON\nps1_physical_cards=ON\nigr_return_path=%s\n' "$igr_return_path"
     fi
     printf 'frontend_revision=%s\nfrontend_dirty=%s\n' "$frontend_revision" "$frontend_dirty"
     printf 'emulator_build=%s\ndevelopment=%s\n' "$emulator_build" "$development"

@@ -21,7 +21,6 @@ $launcherName = if ($LocalTest) { "LUNA-local-test-$LocalTest.elf" } elseif ($Ve
 $archiveName = "$packageName.zip"
 $package = Join-Path $dist $packageName
 $app = Join-Path $package 'APP_LUNA'
-$ambientAddon = Join-Path $package 'Ambient-Music-Add-On'
 $archive = Join-Path $dist $archiveName
 
 $launcher = Join-Path $dist $launcherName
@@ -129,9 +128,7 @@ if (Test-Path -LiteralPath $package) {
 }
 
 New-Item -ItemType Directory -Path $app -Force | Out-Null
-New-Item -ItemType Directory -Path $ambientAddon -Force | Out-Null
-Copy-Item -LiteralPath $ambientAsset -Destination (Join-Path $ambientAddon 'ambient.adp')
-Copy-Item -LiteralPath $ambientInstructions -Destination (Join-Path $ambientAddon 'INSTALL.txt')
+Copy-Item -LiteralPath $ambientAsset -Destination $app
 Copy-Item -LiteralPath $launcher -Destination (Join-Path $app 'luna.elf')
 if ($PsxcoreBuildDirectory) {
     Copy-Item -LiteralPath (Join-Path $PsxcoreBuildDirectory 'psxcore-runtime-bootstrap.elf') -Destination $app
@@ -154,6 +151,11 @@ foreach ($name in $oplRuntimeFiles) {
     Copy-Item -LiteralPath (Join-Path $oplPayloadRoot $name) -Destination (Join-Path $app 'opl')
 }
 $packageReadmeText = [IO.File]::ReadAllText($packageReadme)
+$packageReadmeText = [regex]::Replace(
+    $packageReadmeText,
+    '(?m)^### // Optional ambient music[^\S\r\n]*\r?\n(?:[ \t]*\r?\n)*If your release includes `Ambient-Music-Add-On`[^\r\n]*',
+    [IO.File]::ReadAllText($ambientInstructions).TrimEnd()
+)
 if ($Version) {
     $packageReadmeText = [regex]::Replace(
         $packageReadmeText,
