@@ -59,17 +59,16 @@ mc0:/APP_LUNA/
   luna.elf
   luna.yaml
   neutrino.elf
+  ambient.adp
   config/
   modules/
 ```
 
-### // Optional ambient music
+### // Ambient music
 
+The release includes `ambient.adp` inside `APP_LUNA`. Copy the complete folder to your memory card and background music will play by default on a fresh setup. The soundtrack uses about 0.52 MiB of memory-card space.
 
-If your release includes `Ambient-Music-Add-On`, copy its `ambient.wav` file into `APP_LUNA`. It uses about 1.3 MB of additional card space. Enable Options → Global → Ambient sound, then press Start to save. LUNA also works without the music file.
-
-
-
+To turn music on or off, open **Start → Appearance → Ambient Sound**. LUNA keeps your saved setting when you upgrade.
 
 </details>
 
