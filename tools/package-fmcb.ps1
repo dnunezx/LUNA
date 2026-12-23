@@ -65,6 +65,7 @@ $neutrinoRuntimeFiles = @(
     'ps2fs.irx',
     'ps2hdd-bdm.irx',
     'smap.irx',
+    'spu2init.irx',
     'udnl-t300.irx',
     'udnl.irx',
     'udpbd.irx',

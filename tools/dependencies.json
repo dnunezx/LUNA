@@ -6,7 +6,7 @@
   },
   "neutrino": {
     "url": "https://github.com/dnunezx/neutrino-luna.git",
-    "revision": "e0315cf870d69e85d544105fc07894971e380ade"
+    "revision": "8bb91d48bd5e179e041231675ff8b2f37c1336a3"
   },
   "opl": {
     "url": "https://github.com/dnunezx/Open-PS2-Loader.git",
