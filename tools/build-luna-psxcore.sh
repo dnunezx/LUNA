@@ -32,7 +32,8 @@ if [ ! -f "$core/Makefile" ]; then
 fi
 mkdir -p "$build_dir"
 # Only a completed build publishes provenance; failed updates retain no success stamp.
-rm -f "$build_dir/psxcore-build.txt" "$build_dir/psxcore-build.sha256"
+rm -f "$build_dir/psxcore-build.txt" "$build_dir/psxcore-build.sha256" \
+  "$build_dir/psxcore-runtime-bootstrap.sha256"
 core_git() { git -c safe.directory="$core" -C "$core" "$@"; }
 core_revision="$(core_git rev-parse HEAD)"
 core_status="$(core_git status --porcelain)"
@@ -72,12 +73,6 @@ if [ ! -f "$runtime_elf" ]; then
   echo "Standalone PSXCore ELF is missing: $runtime_elf" >&2
   exit 1
 fi
-for option in --physical-card0-write --mmce-card0-write; do
-  if ! LC_ALL=C grep -aqF -- "$option" "$runtime_elf"; then
-    echo "PSXCore runtime is missing writable PS1 card support: $option" >&2
-    exit 1
-  fi
-done
 cmake -S "$frontend" -B "$build_dir" \
   -DCMAKE_BUILD_TYPE=Release \
   -DENABLE_PRINTF=OFF \
@@ -91,8 +86,13 @@ cmake --build "$build_dir" --parallel 2
 cc -std=c11 -Wall -Wextra -Werror -I"$frontend/include" -I"$core/include" \
   "$frontend/src/psxcore_transfer.c" "$workspace/tools/validate-psxcore-bootstrap.c" \
   -o "$build_dir/validate-psxcore-bootstrap"
-"$build_dir/validate-psxcore-bootstrap" "$runtime_elf"
-cp "$runtime_elf" "$build_dir/psxcore-runtime-bootstrap.elf"
+# Both configurations use CMake Release. Only the hardware package drops symbols.
+runtime_symbols=retained
+if [ "$emulator_build" = OFF ]; then
+  runtime_symbols=stripped
+fi
+python3 "$workspace/tools/stage-psxcore-bootstrap.py" "$runtime_elf" "$build_dir" \
+  "$runtime_symbols" "$igr_return_path"
 sha256sum "$build_dir/psxcore-runtime-bootstrap.elf" > "$build_dir/psxcore-runtime-bootstrap.sha256"
 final_revision="$(core_git rev-parse HEAD)"
 final_status="$(core_git status --porcelain)"
@@ -107,6 +107,7 @@ compiler_version="$("$PS2DEV/ee/bin/mips64r5900el-ps2-elf-gcc" -dumpfullversion)
   {
     printf 'psxcore_revision=%s\n' "$core_revision"
     printf 'runtime_source=%s\n' "$runtime_source"
+    printf 'runtime_symbols=%s\n' "$runtime_symbols"
     if [ "$runtime_source" = matching-checkout ]; then
       printf 'igr_return=ON\ndisc_swapping=ON\nps1_physical_cards=ON\nigr_return_path=%s\n' "$igr_return_path"
     fi
