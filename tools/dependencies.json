@@ -1,7 +1,7 @@
 {
   "nhddl": {
     "url": "https://github.com/dnunezx/nhddl-luna.git",
-    "revision": "2056aa0886a82bddcae4088ce152f95044f348ed",
+    "revision": "d6907902535178a22f1f5248bfeec15cdf50f948",
     "recursive": true
   },
   "neutrino": {
