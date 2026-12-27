@@ -77,7 +77,18 @@ To turn music on or off, open **Start → Appearance → Ambient Sound**. LUNA k
 
 ### PlayStation setup
 
-LUNA discovers and launches PS1 games on supported internal ATA and USB drives. Use `/VCD/` for `.VCD` files and new BIN/CUE games. LUNA also reads BIN/CUE games from Ember's existing layout, `/EMBER/games/<Game Name>/`. [Ember setup guide](https://gageformer.github.io/Ember/download.html#setup)
+The paired PSXCore build supports internal ATA and USB drives. It adds experimental PS1 support for MX4SIO, i.LINK, MMCE, APA/PFS and UDPFS. Enable the desired source in LUNA and rescan. Physical-device validation is pending for the new modes.
+
+| Source | PS1 location and saves |
+| --- | --- |
+| MX4SIO or i.LINK | Use the mounted FAT volume for the game and virtual cards. |
+| MMCE | Use one adapter slot for the game and default virtual cards. Back up the starting cards together with every .np0, .np1 and .ok file. |
+| APA hard disk | Store PS1 files on the mounted OPL filesystem. On __common use /OPL/VCD for games. Keep /POPS at the partition root. Raw HDLoader partitions remain for PS2 games. |
+| UDPFS | Enable USB too. The share holds game files, firmware and set metadata. Choose a USB drive for PS1 cards when more than one is attached. |
+
+The first launch needs write access to create a volume marker. Disc grouping and changes to saved order can also write metadata. Keep all discs together. These modes use virtual cards. MX4SIO and MMCE use conflicting drivers, so enable one at a time.
+
+Use `/VCD/` for `.VCD` files and new BIN/CUE games. LUNA also reads BIN/CUE games from Ember's existing layout, `/EMBER/games/<Game Name>/`. [Ember setup guide](https://gageformer.github.io/Ember/download.html#setup)
 
 ```text
 /VCD/Ridge Racer/Ridge Racer.cue
@@ -99,7 +110,7 @@ Press L3 to choose **Mix** or **PS1**, select a game, and press Cross. Missing d
 
 ### Multi-disc games
 
-A disc set combines two to four CUE or VCD images on the same supported ATA or USB drive into one library entry with a shared virtual memory-card pair. You can mix formats. Select one CUE per disc and keep its BIN tracks in place. PSXCore reads them directly without conversion.
+A disc set combines two to four CUE or VCD images on one supported game volume into one library entry with a shared virtual memory-card pair. You can mix formats. Select one CUE per disc and keep its BIN tracks in place. PSXCore reads them directly without conversion.
 
 On a complete scan, LUNA groups matching names such as `Game (Disc 1).cue` and `Game (Disc 2).cue`. It also recognizes labels such as `Game-CD1`, `Game [Disk 02]` and `Game - Disc 1 of 3`. A game database is unnecessary. Each disc can have a different serial.
 
@@ -170,7 +181,7 @@ Use the default shared virtual cards on the game drive, or create and assign a n
 
 Each card is 128 KB. The manager supports import, export, backups of both cards, and recovery of interrupted card operations. Importing into a shared card affects every game using it. These management features are part of the experimental PS1 integration; real-game save/reload testing remains ongoing.
 
-For a single-disc game, **Slot 1 source** can use a writable physical PS1 card or compatible MMCE card in the console's second memory-card slot. The other in-game card stays virtual. MMCE Game ID requires sd2psXtd with PS1 Game ID enabled and an existing channel 1 card image for the game.
+For a single-disc ATA or USB game, **Slot 1 source** can use a writable physical PS1 card or compatible MMCE card in the console's second memory-card slot. The other in-game card stays virtual. MMCE Game ID requires sd2psXtd with PS1 Game ID enabled and an existing channel 1 card image for the game.
 
 ### PlayStation 2
 

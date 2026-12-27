@@ -63,7 +63,11 @@ if [ -z "${NP_BDMA_MODULE_DIR:-}" ]; then
   sh "$workspace/tools/fetch-psxcore-drivers.sh" "$NP_BDMA_MODULE_DIR"
   export NP_BDMA_MODULE_DIR
 fi
+storage_dir="$(cd "$build_dir" && pwd)/psxcore-storage"
+sh "$workspace/tools/build-psxcore-storage.sh" "$core" "$frontend" "$storage_dir"
 make -C "$core" runtime NP_IGR_RETURN=1 NP_CD_SWAP=1 NP_MMCE_READONLY=1 \
+  NP_EXTRA_STORAGE_DIR="$storage_dir" NP_MMCE_FILE=1 NP_MMCE_VMC_WRITE=1 \
+  NP_MMCE_FILE_MODULE="$storage_dir/mmceman.irx" \
   NP_IGR_RETURN_PATH="$igr_return_path"
 runtime_elf="$core/build/runtime/psxcore.elf"
 if [ ! -f "$runtime_elf" ]; then
