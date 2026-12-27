@@ -99,23 +99,27 @@ Press L3 to choose **Mix** or **PS1**, select a game, and press Cross. Missing d
 
 ### Multi-disc games
 
-A disc set combines two to four VCD images into one library entry with a shared virtual memory-card pair. Keep every image on the same drive and arrange them in the game's disc order. BIN/CUE games currently launch one disc at a time.
+A disc set combines two to four CUE or VCD images on the same supported ATA or USB drive into one library entry with a shared virtual memory-card pair. You can mix formats. Select one CUE per disc and keep its BIN tracks in place. PSXCore reads them directly without conversion.
+
+On a complete scan, LUNA groups matching names such as `Game (Disc 1).cue` and `Game (Disc 2).cue`. It also recognizes labels such as `Game-CD1`, `Game [Disk 02]` and `Game - Disc 1 of 3`. A game database is unnecessary. Each disc can have a different serial.
+
+Check the disc count before playing. Missing numbers, duplicate positions and conflicting editions can leave discs listed separately. Without a stated total, LUNA cannot tell whether the final disc is missing. Use **Manage discs** to save an order for any set. Saved playlists take priority over the labels.
 
 #### Create a set in LUNA
 
 1. Highlight one of the game's discs and open Triangle → Game → Discs.
-2. Select Manage discs. LUNA can suggest nearby images with matching names such as `Game (Disc 1).VCD` and `Game (Disc 2).VCD`.
-3. Check the suggestion. Use Add disc for missing images. Select an entry to Move earlier, Move later, or Remove disc. The first entry is Disc 1.
+2. Select **Manage discs**. You will see the detected or saved order, or just the selected image for a new set.
+3. Use **Add disc** for missing CUE or VCD images. Select an entry to **Move earlier**, **Move later**, or **Remove disc**. The first entry is Disc 1.
 4. Choose Save disc set, enter a name when creating a new set, and confirm. LUNA saves an `.m3u` playlist and refreshes the library. If prompted, rescan the drive through **Start → System Configuration → Storage**.
 5. Highlight the grouped entry. Under Game → Discs → Start disc, choose the disc to boot and press Start to save. Return to the library and press Cross to launch.
 
-If you intentionally replace a VCD and LUNA reports that its contents changed, open **Manage discs**, select that disc, and choose **Revalidate image**.
+LUNA validates the full contents of each disc before launch. This can take time over USB. If you intentionally replace a disc image and LUNA reports that its contents changed, open **Manage discs**, select that disc, and choose **Revalidate image**.
 
 #### Swap discs during play
 
-Launch the grouped entry. When the game asks for another disc, hold **L1 + L2 + R1 + R2 + Start + Select** on controller 1 to open the PS1 in-game menu. Choose **Change Disc** and select the disc by its playlist number.
+Launch the grouped entry. When the game asks for another disc, hold **L1 + L2 + R1 + R2 + Start + Select** on controller 1 to open the PS1 in-game menu. Choose **Change Disc** and select the disc by its number in the set.
 
-You can also hold **L2 + R2 + Select** with a D-pad direction, then release all buttons to insert the disc. Follow the mapping shown before launch. Up selects the starting disc, followed by Right, Down, and Left in playlist order, wrapping to Disc 1 as needed.
+You can also hold **L2 + R2 + Select** with a D-pad direction, then release all buttons to insert the disc. Follow the mapping shown before launch. Up selects the starting disc, followed by Right, Down, and Left in disc order, wrapping to Disc 1 as needed.
 
 ## Controls
 

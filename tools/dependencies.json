@@ -1,7 +1,7 @@
 {
   "nhddl": {
     "url": "https://github.com/dnunezx/nhddl-luna.git",
-    "revision": "e8f8d3a9e6e44ab3f40d6b125b8269b2e3af1f2e",
+    "revision": "e377b3b3d80e0e64971bfb6528bcf3d150665a4c",
     "recursive": true
   },
   "neutrino": {
@@ -14,6 +14,6 @@
   },
   "psxcore": {
     "url": "https://github.com/dnunezx/PSXCore.git",
-    "revision": "a8ec07e150892452d13d8fc8c140fafc91ec6dd2"
+    "revision": "52961c4415eb68cdf51e0a1ee830099ab1b53d99"
   }
 }
