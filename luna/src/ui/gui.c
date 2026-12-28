@@ -13,6 +13,7 @@
 #include "ui/ambient_orbs.h"
 #include "ui/neo.h"
 #include "ui/wallpapers.h"
+#include "ui/nexus_atmosphere.h"
 #include "ui/underground.h"
 #include "ui/art_cache.h"
 #include "ui/file_manager.h"
@@ -357,6 +358,7 @@ void closeUI() {
   gsKit_finish();
   dmaKit_wait_fast();
   uiUndergroundClose();
+  uiNexusAtmosphereRelease();
   artCacheShutdown();
   closeFont();
   gsKit_vram_clear(gsGlobal);

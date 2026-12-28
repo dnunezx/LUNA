@@ -16,6 +16,7 @@ static void drawOptionsLibraryScene(void *context, float progress) {
   OptionsLibrarySnapshot *s=context;
   float pose=fminf(1,fmaxf(0,progress));
   float offsetX=-pose*gsGlobal->Width;
+  uiNexusAtmosphereOptions(pose);
 #ifdef LUNA_CAMERA_ANIMATIONS
   lunaCameraLayerBegin(1-.22f*pose,1,offsetX,0);
 #endif
@@ -50,6 +51,7 @@ static void drawOptionsLibraryScene(void *context, float progress) {
 #endif
   }
   endOptionsLibraryBackground();
+  uiNexusAtmosphereOptions(0);
 #ifdef LUNA_CAMERA_ANIMATIONS
   lunaCameraLayerEnd();
 #endif

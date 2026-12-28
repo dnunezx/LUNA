@@ -107,6 +107,7 @@ set(SOURCES
   src/ui/ambient_orbs.c
   src/ui/neo.c
   src/ui/wallpapers.c
+  src/ui/nexus_atmosphere.c
   src/ui/underground.c
   src/ui/underground_art.S
   src/ui/save_card_art.S

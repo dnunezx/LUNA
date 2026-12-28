@@ -8,6 +8,7 @@
 #include "ui/appearance.h"
 #include "ui/cube_menu.h"
 #include "ui/underground.h"
+#include "ui/nexus_atmosphere.h"
 #define CUBE_PI 3.14159265359f
 #define CUBE_PATH_COUNT 7
 #define CUBE_SCENE_CAPACITY (LUNA_MENU_VISIBLE_ROWS+1)
@@ -436,7 +437,7 @@ void uiCubeHubDrawBackdrop(void) {
   int saved=cubeBackdropOnly;
   cubeBackdropOnly=1;
   if(activeCubeMenu)cubeDraw(activeCubeMenu,activeCubeStatus,activeCubeConfirm,
-                             activeCubeHub,activeCubeSubmenu,0,NULL);
+                             activeCubeHub,activeCubeSubmenu,0,NULL,NULL);
   cubeBackdropOnly=saved;
 }
 
@@ -525,6 +526,12 @@ static void cubeHubDolly(CubeMenu *parent,const LunaCubeHub *hub,const char *sta
   uint32_t start=uiNowMs();
   if(back)nexusScrollbarExit(&child->scrollbar,start);
   parent->lastMs=child->lastMs=start;
+  const int animateWallpaper=uiNexusAtmosphereActive();
+  CubeVec backgroundDestination={0,0,0};
+  if(animateWallpaper) {
+    const CubeVec p=cubeRowPosition(parent,parent->selected,parent->firstRow);
+    backgroundDestination=(CubeVec){-p.x,p.y,500+p.z-20*cubeMotionSide(parent)/25};
+  }
   for(;;) {
     uint32_t now=uiNowMs(),elapsed=now-start;
     cubeStep(parent,now);
@@ -533,10 +540,17 @@ static void cubeHubDolly(CubeMenu *parent,const LunaCubeHub *hub,const char *sta
     int fps=(int)parent->motionFps;
     float u=cubeDollyProgress(back,fps,elapsed*fps/1000);
     float travel=back?1-u:u;
+    // Both scenes share one wallpaper path through the transition. Ease at
+    // both ends independently of the foreground camera's two local origins.
+    float progress=elapsed/1000.0f;
+    float reach=4*progress*(1-progress);
+    reach*=reach;
+    const CubeVec wallpaperPose={backgroundDestination.x*reach,
+        backgroundDestination.y*reach,backgroundDestination.z*reach};
     // One scene per frame. Switch lists as the selected cube passes the near plane.
     const float split=.78f;
-    if(travel<split)cubeDraw(parent,status,0,hub,NULL,travel/split,back?child:NULL);
-    else cubeDraw(child,NULL,0,list,NULL,(travel-1)/(1-split),NULL);
+    if(travel<split)cubeDraw(parent,status,0,hub,NULL,travel/split,back?child:NULL,&wallpaperPose);
+    else cubeDraw(child,NULL,0,list,NULL,(travel-1)/(1-split),NULL,&wallpaperPose);
     cubePresent();
   }
 }
@@ -571,7 +585,7 @@ int uiCubeHubLoop(int *selected,const char *status,const LunaCubeHub *hub) {
     if(hub->firstRow)*hub->firstRow=menu.firstRow;
     activeCubeMenu=shown;activeCubeHub=inList?&list:hub;activeCubeSubmenu=inList?NULL:submenu;
     activeCubeStatus=inList?NULL:status;activeCubeConfirm=confirm;
-    int sceneReady=cubeDraw(shown,activeCubeStatus,confirm,activeCubeHub,activeCubeSubmenu,0,NULL);
+    int sceneReady=cubeDraw(shown,activeCubeStatus,confirm,activeCubeHub,activeCubeSubmenu,0,NULL,NULL);
     cubePresent();
     int held=pollInput(),input=held&~previous;previous=held;
     int repeated=0;

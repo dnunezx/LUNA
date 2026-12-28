@@ -11,6 +11,7 @@
 #include "ui/ambient.h"
 #include "ui/space_flight.h"
 #include "ui/neo.h"
+#include "ui/nexus_atmosphere.h"
 #include "ui/file_manager.h"
 #include "options.h"
 #include "storage.h"
@@ -28,7 +29,8 @@ static const char *const categories[AP_CATEGORY_COUNT]={
   "Themes","Backgrounds","Interface","Menu Cubes","Start Menu","Library Views","Motion & Sound"
 };
 static const char *const backgrounds[]={"Stars & Cubes","Ambient Orbs","Red Clouds",
-  "System Configuration","Neo","Aurora","Ronin","Torch","Tempest","Space Flight","Underground","Static-X","Phantom"};
+  "System Configuration","Neo","Aurora","Ronin","Torch","Tempest","Space Flight","Underground","Static-X","Phantom","PSBBN-Nexus"};
+_Static_assert(sizeof(backgrounds)/sizeof(*backgrounds)==LIBRARY_BACKGROUND_COUNT,"Update background labels");
 typedef struct {
   LibraryBackground background;
   GlassColorPreset glass;
@@ -408,6 +410,10 @@ static void appearanceAdjust(void *context,int row,int direction) {
     case AP_BACKGROUND:
       if(!row) {
         candidate.background=(candidate.background+LIBRARY_BACKGROUND_COUNT+direction)%LIBRARY_BACKGROUND_COUNT;
+        /* The separately supplied assets are optional. Preserve cycling of
+         * existing wallpapers when the stock layer files are unavailable. */
+        if(candidate.background==LIBRARY_BACKGROUND_PSBBN_NEXUS && uiNexusAtmospherePrepare())
+          candidate.background=(candidate.background+LIBRARY_BACKGROUND_COUNT+direction)%LIBRARY_BACKGROUND_COUNT;
         break;
       }
       row--;

@@ -47,7 +47,8 @@ static const char *const cubeMotions[] = {
 _Static_assert(sizeof(cubeMotions)/sizeof(*cubeMotions)==LUNA_CUBE_MOTION_COUNT,"Update cube motions");
 static const char *const backgrounds[] = {
   "stars", "orbs", "red-clouds", "system-config", "neo",
-  "aurora", "ronin", "torch", "tempest", "space-flight", "underground", "static-x", "phantom"
+  "aurora", "ronin", "torch", "tempest", "space-flight", "underground", "static-x", "phantom",
+  "psbbn-nexus"
 };
 static const char *const glasses[] = {"original", "white-gray", "black", "cyber", "underground", "static-x", "phantom"};
 static const char *const fonts[] = {"dejavu", "psbbn"};

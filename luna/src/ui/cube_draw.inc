@@ -260,14 +260,42 @@ static void cubeSortScene(const CubeGlass *scene,int *order,int count) {
   }
 }
 static int cubeDraw(CubeMenu *m,const char *status,int confirming,const LunaCubeHub *hub,
-                    const LunaCubeSubmenu *submenu,float dolly,CubeMenu *outgoing) {
+                    const LunaCubeSubmenu *submenu,float dolly,CubeMenu *outgoing,
+                    const CubeVec *wallpaperPose) {
+  /* Compute the existing foreground pose once, before drawing the wallpaper.
+   * Only PSBBN-Nexus consumes this pose; the crystal renderer uses the exact
+   * same camera values and animation progress as before. */
+  CubeVec camera={0,0,0};
+  if(dolly>0) {
+    // Track the moving parent crystal. Nexus stops 20 units from a 25-unit cube.
+    CubeVec p=cubeRowPosition(m,m->selected,m->scroll);
+    float stop=20*cubeMotionSide(m)/25;
+    camera=(CubeVec){-p.x*dolly,p.y*dolly,(500+p.z-stop)*dolly};
+  } else if(dolly<0) {
+    // The child formation approaches from behind its normal camera position.
+    camera.z=200*dolly;
+  } else if(m->entering) {
+    /* LUNA easing adaptation. The native two-manager blend is not yet
+     * recovered; preserve its 1200/1440 ms camera/exit timing landmarks. */
+    float t=cubeClamp(m->exit/1200),u=1-powf(1-t,3);
+    camera=(CubeVec){m->cameraTarget.x*u,m->cameraTarget.y*u,m->cameraTarget.z*u};
+  }
   gsKit_clear(gsGlobal,BGColor);gsKit_TexManager_nextFrame(gsGlobal);
   GSTEST savedTest=*gsGlobal->Test;uint64_t savedBlend=gsGlobal->PrimAlpha;
   int savedAlpha=gsGlobal->PrimAlphaEnable,savedPabe=gsGlobal->PABE;
   gsKit_set_test(gsGlobal,GS_ZTEST_OFF);
   int sceneReady=1;
   if(hub->background)sceneReady=hub->background(hub->context,m->closing);
-  else drawSharedLibraryBackground(uiNowMs());
+  else {
+    if(uiNexusAtmosphereActive()) {
+      const CubeVec pose=wallpaperPose?*wallpaperPose:camera;
+      const float weight=1.2f;
+      uiNexusAtmosphereMenu(-pose.x*weight/(640*25),pose.y*weight/(480*25),
+          pose.z*weight/3000);
+    }
+    drawSharedLibraryBackground(uiNowMs());
+    uiNexusAtmosphereMenu(0,0,0);
+  }
   gsKit_set_test(gsGlobal,GS_ZTEST_OFF);gsKit_set_test(gsGlobal,GS_ATEST_OFF);
   gsGlobal->PrimAlphaEnable=GS_SETTING_ON;
   gsKit_set_primalpha(gsGlobal,GS_SETREG_ALPHA(0,1,0,1,0),0);
@@ -276,23 +304,11 @@ static int cubeDraw(CubeMenu *m,const char *status,int confirming,const LunaCube
   float text=overall*(m->entering?1-cubeClamp(m->exit/200):1);
   if(m->submenuOpen)text*=1-cubeSmooth(m->submenuAge/(CUBE_SUBMENU_MS*.6f));
   float logoOpacity=text;
-  CubeVec camera={0,0,0};
   float submenuProgress=m->submenuOpen?m->submenuAge/CUBE_SUBMENU_MS:0;
   if(dolly>0) {
-    // Track the moving parent crystal. Nexus stops 20 units from a 25-unit cube.
-    CubeVec p=cubeRowPosition(m,m->selected,m->scroll);
-    float stop=20*cubeMotionSide(m)/25;
-    camera=(CubeVec){-p.x*dolly,p.y*dolly,(500+p.z-stop)*dolly};
     text*=1-cubeSmooth((dolly-.06f)/.54f);
   } else if(dolly<0) {
-    // The child formation approaches from behind its normal camera position.
-    camera.z=200*dolly;
     text*=cubeSmooth(1+dolly);
-  } else if(m->entering) {
-    /* LUNA easing adaptation. The native two-manager blend is not yet
-     * recovered; preserve its 1200/1440 ms camera/exit timing landmarks. */
-    float t=cubeClamp(m->exit/1200),u=1-powf(1-t,3);
-    camera=(CubeVec){m->cameraTarget.x*u,m->cameraTarget.y*u,m->cameraTarget.z*u};
   }
   cubeSceneScale=1;
   cubeSceneOffsetX=cubeSceneOffsetY=0;

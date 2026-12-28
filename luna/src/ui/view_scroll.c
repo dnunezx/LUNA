@@ -7,6 +7,7 @@
 #include "ui/ambient_orbs.h"
 #include "ui/neo.h"
 #include "ui/wallpapers.h"
+#include "ui/nexus_atmosphere.h"
 #include "ui/underground.h"
 #include "ui/space_flight.h"
 #include "ui/ps2_menu_scene.h"
@@ -462,6 +463,8 @@ static int loadBiosConfigGeometry(void) {
 }
 
 int setLibraryBackground(LibraryBackground background) {
+  if (background == LIBRARY_BACKGROUND_PSBBN_NEXUS && uiNexusAtmospherePrepare())
+    return -1;
   if (uiUndergroundIsBackground(background) && uiUndergroundPrepareBackground(background))
     return -1;
   if (background == LIBRARY_BACKGROUND_RED_CLOUDS &&
@@ -476,6 +479,8 @@ int setLibraryBackground(LibraryBackground background) {
                       background : LIBRARY_BACKGROUND_STARS;
   if (!uiUndergroundIsBackground(libraryBackground))
     uiUndergroundReleaseBackground();
+  if (libraryBackground != LIBRARY_BACKGROUND_PSBBN_NEXUS)
+    uiNexusAtmosphereRelease();
   setAmbientOrbsBackgroundStyle(libraryBackground == LIBRARY_BACKGROUND_ORBS);
   return 0;
 }
@@ -1683,6 +1688,9 @@ static void drawLibraryBackground(uint32_t frameNowMs, int orbit) {
         gsGlobal->Width*25/100,gsGlobal->Height*35/100,frameNowMs,0);
   } else if (uiUndergroundIsBackground(libraryBackground))
     drawUndergroundWallpaper(frameNowMs);
+  else if (libraryBackground == LIBRARY_BACKGROUND_PSBBN_NEXUS) {
+    if (!uiNexusAtmosphereDraw(frameNowMs)) drawGlassBackground(frameNowMs);
+  }
   else if (libraryBackground == LIBRARY_BACKGROUND_SPACE_FLIGHT)
     drawSpaceFlight(frameNowMs);
   else if (libraryBackground >= LIBRARY_BACKGROUND_AURORA &&
