@@ -5,14 +5,14 @@ set -eu
 
 : "${PS2SDK:?PS2SDK must point to the PS2SDK installation}"
 workspace="${LUNA_WORKSPACE:-/workspace}"
-frontend="${LUNA_FRONTEND:-$workspace/nhddl}"
+frontend="${LUNA_FRONTEND:-$workspace/luna}"
 core="$workspace/psxcore"
 build_dir="${LUNA_BUILD_DIR:-$frontend/build-psxcore}"
 emulator_build="${LUNA_EMULATOR_OPTION:-ON}"
 
 python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components psxcore
-if [ "$frontend" = "$workspace/nhddl" ]; then
-  python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components nhddl
+if [ "$frontend" = "$workspace/luna" ]; then
+  python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components luna
 fi
 development=OFF
 if [ "${LUNA_PSXCORE_DEVELOPMENT:-OFF}" != OFF ] || [ -n "${LUNA_PSXCORE_RUNTIME_ELF:-}" ]; then

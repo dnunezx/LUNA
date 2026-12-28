@@ -34,7 +34,8 @@ jobs:
           mkdir -p output
           {
             printf 'luna=%s\n' "$(git rev-parse HEAD)"
-            for component in nhddl neutrino opl psxcore; do
+            printf 'frontend=%s\n' "$(git -C luna rev-parse HEAD)"
+            for component in neutrino opl psxcore; do
               printf '%s=%s\n' "$component" "$(git -C "$component" rev-parse HEAD)"
             done
             printf 'build_image=%s\n' "$BUILD_IMAGE"
@@ -60,7 +61,7 @@ jobs:
           set -euo pipefail
           docker run --rm -v "$PWD:/workspace" \
             -e LUNA_BUILD_IMAGE="$BUILD_IMAGE" "$BUILD_IMAGE" sh -eu -c '
-              export LUNA_BUILD_DIR=/workspace/nhddl/build-work-artifact
+              export LUNA_BUILD_DIR=/workspace/luna/build-work-artifact
               export LUNA_EMULATOR_OPTION=OFF
               export LUNA_PSXCORE_DEVELOPMENT=OFF
               sh /workspace/tools/build-luna-psxcore.sh
@@ -71,8 +72,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Copy-Item -LiteralPath nhddl/build-work-artifact/luna.elf -Destination dist/LUNA-Release-Candidate.elf
-          ./tools/package-fmcb.ps1 -PsxcoreBuildDirectory nhddl/build-work-artifact
+          Copy-Item -LiteralPath luna/build-work-artifact/luna.elf -Destination dist/LUNA-Release-Candidate.elf
+          ./tools/package-fmcb.ps1 -PsxcoreBuildDirectory luna/build-work-artifact
           Copy-Item -LiteralPath dist/LUNA-FMCB-mc0.zip, dist/SHA256SUMS.txt -Destination output
           "Built the pinned source revisions as a GitHub Actions artifact. No release or tag was created. Gameplay remains untested." >> $env:GITHUB_STEP_SUMMARY
 

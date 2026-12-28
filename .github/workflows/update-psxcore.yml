@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/fetch-dependencies.py --components nhddl psxcore
+          python3 tools/fetch-dependencies.py --components luna psxcore
           python3 tools/fetch-dependencies.py --pin psxcore "$CORE_SHA"
 
       - name: Build hardware and emulator packages and validate runtime
@@ -65,7 +65,7 @@ jobs:
             -e LUNA_BUILD_IMAGE="$BUILD_IMAGE" "$BUILD_IMAGE" sh -eu -c '
               for mode in OFF ON; do
                 export LUNA_EMULATOR_OPTION="$mode"
-                export LUNA_BUILD_DIR="/workspace/nhddl/build-ci-psxcore-$mode"
+                export LUNA_BUILD_DIR="/workspace/luna/build-ci-psxcore-$mode"
                 sh /workspace/tools/build-luna-psxcore.sh
               done
             '

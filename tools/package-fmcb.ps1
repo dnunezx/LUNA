@@ -24,8 +24,8 @@ $app = Join-Path $package 'APP_LUNA'
 $archive = Join-Path $dist $archiveName
 
 $launcher = Join-Path $dist $launcherName
-$launcherConfig = Join-Path $workspace 'nhddl/examples/luna.yaml'
-$ambientAsset = Join-Path $workspace 'nhddl/assets/ambient.adp'
+$launcherConfig = Join-Path $workspace 'luna/examples/luna.yaml'
+$ambientAsset = Join-Path $workspace 'luna/assets/ambient.adp'
 $ambientInstructions = Join-Path $workspace 'tools/ambient-music-addon.txt'
 $neutrinoRoot = Join-Path $workspace 'neutrino/ee/loader'
 $oplPayloadRoot = Join-Path $workspace 'build-opl-core'

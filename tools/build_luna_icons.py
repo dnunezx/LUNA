@@ -8,8 +8,8 @@ from PIL import Image, ImageDraw
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ATLAS = ROOT / "nhddl/res/gfx/icons/icons.png"
-HEADER = ROOT / "nhddl/include/ui/icons.h"
+ATLAS = ROOT / "luna/res/gfx/icons/icons.png"
+HEADER = ROOT / "luna/include/ui/icons.h"
 SIZE = 26
 KENNEY = ROOT / "assets/kenney-input-prompts"
 LUNA_PROMPTS = ROOT / "assets/luna-prompts"
@@ -57,7 +57,7 @@ def build_logo() -> None:
               f"enum {{ LUNA_WORDMARK_WIDTH = {width}, LUNA_WORDMARK_HEIGHT = {height} }};\n"
               "static const unsigned char LUNA_WORDMARK_ALPHA[] = {\n" +
               "\n".join(rows) + "\n};\n\n#endif\n").encode()
-    target = ROOT / "nhddl/include/ui/luna_wordmark.h"
+    target = ROOT / "luna/include/ui/luna_wordmark.h"
     if not target.exists() or target.read_bytes() != header:
         target.write_bytes(header)
 
@@ -97,7 +97,7 @@ def main() -> None:
         atlas.paste(icon, (x, 56))
     ImageDraw.Draw(atlas).ellipse((81, 56, 90, 65), fill=(0, 184, 209, 255))
     # The official wordmark fits below the controls without enlarging the atlas.
-    logo = Image.open(ROOT / "nhddl/res/gfx/luna-logo-white.png").convert("RGBA")
+    logo = Image.open(ROOT / "luna/res/gfx/luna-logo-white.png").convert("RGBA")
     logo = logo.resize((112, 17), Image.Resampling.LANCZOS)
     # Keep transparent RGB white so filtering cannot darken the thin strokes.
     logo_white = Image.new("RGBA", logo.size, (255, 255, 255, 0))

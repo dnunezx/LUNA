@@ -57,7 +57,7 @@ foreach ($name in $shared) {
     }
     Copy-Item -LiteralPath $source -Destination $outputRoot -Force
 }
-$emulatorRoot = Join-Path $workspace 'nhddl/build-emulator/opl'
+$emulatorRoot = Join-Path $workspace 'luna/build-emulator/opl'
 New-Item -ItemType Directory -Path $emulatorRoot -Force | Out-Null
 foreach ($name in $oplRuntimeFiles) {
     Copy-Item -LiteralPath (Join-Path $outputRoot $name) -Destination $emulatorRoot -Force

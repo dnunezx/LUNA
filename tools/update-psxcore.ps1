@@ -18,7 +18,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker is 
 $buildImageId = & docker image inspect --format '{{.Id}}' $BuildImage
 if ($LASTEXITCODE -ne 0) { throw "Pull the SDK image before updating: docker pull $BuildImage" }
 $pythonCommand = if ($env:OS -eq 'Windows_NT') { 'python' } else { 'python3' }
-& $pythonCommand (Join-Path $PSScriptRoot 'fetch-dependencies.py') --root $workspacePath --components nhddl psxcore
+& $pythonCommand (Join-Path $PSScriptRoot 'fetch-dependencies.py') --root $workspacePath --components luna psxcore
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the pinned frontend and PSXCore dependencies.' }
 if (Invoke-CoreGit status --porcelain) {
     throw 'PSXCore has local changes. Preserve them before updating.'
@@ -44,7 +44,7 @@ $developmentOption = if ($Development) { 'ON' } else { 'OFF' }
 Write-Host "Building PSXCore $targetRevision (previously $previousRevision)."
 $dockerArguments = @(
     'run', '--rm', '-v', "${workspacePath}:/workspace",
-    '-e', "LUNA_BUILD_DIR=/workspace/nhddl/$buildName",
+    '-e', "LUNA_BUILD_DIR=/workspace/luna/$buildName",
     '-e', "LUNA_EMULATOR_OPTION=$emulatorOption",
     '-e', "LUNA_PSXCORE_DEVELOPMENT=$developmentOption",
     '-e', "LUNA_BUILD_IMAGE=$BuildImage",
@@ -55,5 +55,5 @@ $dockerArguments = @(
 if ($LASTEXITCODE -ne 0) {
     throw "Build failed. PSXCore remains at $targetRevision for inspection; previous revision: $previousRevision."
 }
-Write-Host "Build complete: nhddl/$buildName/psxcore-build.txt"
+Write-Host "Build complete: luna/$buildName/psxcore-build.txt"
 Write-Host 'Gameplay and save/reload verification are still required. No commit or push was made.'

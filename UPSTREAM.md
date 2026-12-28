@@ -10,14 +10,13 @@ LUNA contains modified source from the following projects:
 | OPL game-core source | `https://github.com/ps2homebrew/Open-PS2-Loader` | `3e3f34e9f94b058f7fd5b13727cb86e94fd3b35d` |
 | Experimental PSXCore | `https://github.com/dnunezx/PSXCore` (private) | `a0c931f8d9672a53fc0a0ff5118ed139cc0c44b2` |
 
-The active LUNA frontend is maintained in `dnunezx/nhddl-luna` on its `luna`
-branch. The active backend is maintained in `dnunezx/neutrino-luna` on its
-`master` branch. OPL source is maintained in `dnunezx/Open-PS2-Loader` on its
-`opl-luna` branch. LUNA `main` links all three as submodules and pins their
-exact commits; the base revisions above document the original upstream lineage.
-The experimental `psxcore` submodule is pinned separately and requires
-authenticated repository access. Its license and third-party notices remain
-inside that submodule. User-supplied POPS firmware is not distributed with LUNA.
+The base revisions above document the original upstream lineage.
+`tools/dependencies.json` records the current source repositories and exact
+commits for the independent `luna/`, `neutrino/`, `opl/` and `psxcore/` checkouts.
+The LUNA frontend uses the `luna` branch and pins its nested MMCE dependency
+at `luna/iop/mmceman`. Neutrino uses `master` and OPL uses `opl-luna`.
+PSXCore's license and third-party notices remain in its own checkout.
+User-supplied POPS firmware is not distributed with LUNA.
 PSXCore is reference-only and must never be edited in this workspace. LUNA passes its existing CLI arguments to the
 standalone ELF. Runtime/storage changes are maintained in PSXCore independently
 of frontend integration.

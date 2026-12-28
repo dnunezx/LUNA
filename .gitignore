@@ -19,10 +19,13 @@ dist/
 *.tar.gz
 
 # Pinned source dependencies are downloaded by tools/fetch-dependencies.py.
-/nhddl/
+/luna/
 /neutrino/
 /opl/
 /psxcore/
+
+# Keep previous frontend checkouts local during migration.
+/nhddl/
 
 # Local emulation and test assets
 /emulation/
@@ -80,11 +83,7 @@ emulation/captures/
 /reference-osdbits/
 /.worktrees/
 /release-staging/
-/nhddl/.github/
 /neutrino/.github/
-/nhddl/iop/mmceman/.github/
-/nhddl/.gitmodules
-/nhddl/docs/
 
 # Python and editor state
 __pycache__/

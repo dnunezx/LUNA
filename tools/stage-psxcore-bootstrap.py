@@ -51,7 +51,7 @@ def main():
         subprocess.run([validator, candidate], check=True)
         original, staged = args.source.read_bytes(), candidate.read_bytes()
         check_image(original, staged)
-        # Match the NUL-terminated feature checks in nhddl/src/psxcore_launch.c.
+        # Match the NUL-terminated feature checks in luna/src/psxcore_launch.c.
         for token in ("cue-layout-unverified", "--code-validation", "--disc-set",
                       "--hdtv-fix", "--physical-card0-write", "--mmce-card0-write",
                       args.return_path):
