@@ -39,6 +39,10 @@ if ($Revision) { $pinArguments += '--allow-rollback' }
 & $pythonCommand (Join-Path $PSScriptRoot 'fetch-dependencies.py') @pinArguments
 if ($LASTEXITCODE -ne 0) { throw 'Could not update the pinned PSXCore dependency.' }
 $buildName = if ($Hardware) { 'build-psxcore-hardware' } else { 'build-psxcore' }
+if ($Hardware) {
+    & (Join-Path $PSScriptRoot 'build-opl-core.ps1') -Image $buildImageId -BuildNeutrino
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the hardware core set.' }
+}
 $emulatorOption = if ($Hardware) { 'OFF' } else { 'ON' }
 $developmentOption = if ($Development) { 'ON' } else { 'OFF' }
 Write-Host "Building PSXCore $targetRevision (previously $previousRevision)."

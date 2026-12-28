@@ -1,4 +1,5 @@
 #include "apps.h"
+#include "launcher_data.h"
 #include "options.h"
 #include <errno.h>
 #include <ctype.h>
@@ -11,6 +12,7 @@
 #include <fileXio_rpc.h>
 
 static char appDirectory[PATH_MAX+1];
+static const char *appConfigPrefix;
 static int fieldValid(const char *text,int required) {
   if(!text || (required && !*text))return 0;
   for(const unsigned char *p=(const unsigned char *)text;*p;p++)if(*p<32 || *p==127)return 0;
@@ -22,6 +24,8 @@ void lunaAppsConfigure(const char *directory) {
   snprintf(appDirectory,sizeof(appDirectory),"%s",directory);
   size_t length=strlen(appDirectory);
   while(length>1 && appDirectory[length-1]=='/')appDirectory[--length]=0;
+  // Relative ELF paths remain rooted at the launcher, even for DATA/apps.cfg.
+  appConfigPrefix=launcherDataPrefix(appDirectory,"apps.cfg",".tmp");
 }
 int lunaAppsLauncherOnMmce(void) {
   return !strncmp(appDirectory,"mmce0:",6) || !strncmp(appDirectory,"mmce1:",6);
@@ -71,7 +75,8 @@ int lunaAppsStorePath(const char *path,char *result,size_t size) {
 }
 static int configPath(char *path,size_t size,int temporary) {
   if(!appDirectory[0])return -EROFS;
-  int length=snprintf(path,size,"%s/apps.cfg%s",appDirectory,temporary?".tmp":"");
+  if(!appConfigPrefix)return -EIO;
+  int length=snprintf(path,size,"%s/%sapps.cfg%s",appDirectory,appConfigPrefix,temporary?".tmp":"");
   return length<0 || (size_t)length>=size?-ENAMETOOLONG:0;
 }
 static int appRecordMissing(const char *path) {
@@ -186,6 +191,7 @@ int lunaAppsSave(LunaApps *apps) {
   char path[PATH_MAX+16],stage[PATH_MAX+16];
   int error=configPath(path,sizeof(path),0);if(error)return error;
   error=configPath(stage,sizeof(stage),1);if(error)return error;
+  if(prepareLauncherData(path))return -EIO;
   if(!apps->hasConfig || apps->checkStage) {
     const char *primary=apps->hasConfig?NULL:path;
     int missing=lunaAppsLauncherOnMmce()?mmceAppRecordsMissing(primary,stage):

@@ -12,7 +12,7 @@ typedef enum { TARGET_ALL = 0, TARGET_PS2_ONLY, TARGET_PS1_ONLY } TargetFilter;
 
 // Disc sets use volume-relative member paths. Automatic sets keep Disc 1
 // as the real target path and have no playlist file to edit or remove.
-// Kept independent of PSXCore headers so builds without the core still work.
+// Keep library metadata independent of the PSXCore runtime structures.
 #define LUNA_DISC_LIMIT 4
 #define LUNA_DISC_PATH_BYTES 256
 typedef struct {

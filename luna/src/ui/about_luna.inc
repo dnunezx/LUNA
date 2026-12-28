@@ -201,6 +201,9 @@ int drawLunaCredits(uint32_t elapsedMs) {
     creditText(lunaText("by"), 80 + 164*q, q, 0, byline, 1);
     creditAuthor(80 + 205*q, q, byline);
     creditText("dnunezx   /   2026", 80 + 246*q, q, 0, byline, 1);
+#ifdef GIT_VERSION
+    creditText("LUNA   /   " GIT_VERSION, 80 + 286*q, .9f*q, 0, logo, 1);
+#endif
   }
 
   float distance = (time - 7.6f) * 26;
@@ -221,8 +224,7 @@ int drawLunaCredits(uint32_t elapsedMs) {
     creditText("LIMEN UMBRAE NEXUS ARCANUM", 225, .88f, 0, end, 1);
     creditText("github.com/dnunezx/LUNA", 283, 1.1f, 0, end, 0);
 #ifdef GIT_VERSION
-    if (strchr(GIT_VERSION, '.'))
-      creditText(GIT_VERSION, 317, .9f, 0, end, 1);
+    creditText("LUNA   /   " GIT_VERSION, 317, .9f, 0, end, 1);
 #endif
   }
   for (int i = 0; i < font->pageCount; i++) fontPages[i]->Filter = filters[i];

@@ -1,0 +1,52 @@
+LUNA  /  Free McBoot
+====================
+
+Copy only APP_LUNA to the memory card in slot 1. Keep the other files on
+your computer. LUNA starts with the internal ATA/exFAT hard drive selected
+on a fresh install.
+
+First installation
+------------------
+1. Extract the ZIP and copy APP_LUNA to the root of a USB drive.
+2. Open wLaunchELF or uLaunchELF on the PS2. Copy mass:/APP_LUNA to mc0:/.
+3. In Free McBoot Configurator, add a LUNA entry pointing to
+   mc0:/APP_LUNA/luna.elf and save your configuration.
+4. Connect your game drive and launch LUNA. Open README.md on your computer
+   for the game folders, artwork, PS1 firmware requirements and controls.
+
+Upgrading
+---------
+1. Back up your entire mc0:/APP_LUNA folder to a separate location first.
+2. Copy AUDIO and CORES into mc0:/APP_LUNA. Keep the subfolders intact.
+   Use the complete set of cores from this package. Copy luna.elf last.
+3. Keep your existing luna.yaml, storage.cfg, DATA folder, other settings
+   and ROCKET files. If luna.yaml is missing, copy the included one.
+   Your Free McBoot shortcut and game drive can stay as they are.
+4. Start LUNA and check Start > System Configuration > About LUNA. Test a
+   game and the return shortcut before retiring the old files.
+
+Moving from the old layout? After you verify your backup, you can move the
+old config, modules and opl folders, neutrino.elf, psxcore-runtime-bootstrap.elf,
+ambient.adp and version.txt out of APP_LUNA to free space. Only move the old
+copies directly inside APP_LUNA. Keep everything under CORES and AUDIO.
+If you use your own soundtrack, copy it to AUDIO/ambient.adp.
+
+Installed files
+---------------
+mc0:/APP_LUNA/
+  luna.elf
+  luna.yaml
+  AUDIO/
+    ambient.adp
+  CORES/
+    NEUTRINO/
+      neutrino.elf
+      config/
+      modules/
+    OPL/
+    PSXCORE/
+      psxcore-runtime-bootstrap.elf
+
+LUNA creates DATA when you save a new display, app list or PS2 return-path
+setting. Existing settings stay where they were saved. Keep storage.cfg and
+ROCKET records beside luna.elf.

@@ -296,7 +296,6 @@ static Target *scanPartition(char *deviceMountpoint, char *partitionName,
 // Returns 0 if successful, non-zero if no targets were found or an error occurs
 int findHDLTargets(TargetList *result, struct DeviceMapEntry *device) {
   int partial = 0;
-#ifdef LUNA_ENABLE_PSXCORE
   // Scan the mounted metadata partition independently of the HDL headers.
   // The map owns the parent, not the metadata entry. Rebind before a refresh
   // can rebase the targets, keeping each full PFS path including /OPL.
@@ -309,7 +308,6 @@ int findHDLTargets(TargetList *result, struct DeviceMapEntry *device) {
     for (Target *t = result->first; t; t = t->next)
       if (t->device == device->metadev) t->device = device;
   }
-#endif
   // Open the drive
   int fd = fileXioDopen(device->mountpoint);
   if (fd < 0) {

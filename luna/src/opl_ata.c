@@ -1,6 +1,7 @@
 // Device-specific game handoff derived from the pinned Open PS2 Loader fork.
 // Source reference: opl/src/{bdmsupport,supportbase,system,ioprp}.c.
 #include "opl_ata.h"
+#include "core_paths.h"
 #include "opl_ata_abi.h"
 #include "opl_devices.h"
 #include "quick_play.h"
@@ -78,7 +79,7 @@ enum { PAYLOAD_CORE, PAYLOAD_CDVDMAN, PAYLOAD_CDVDFSV, PAYLOAD_EESYNC,
        PAYLOAD_EXTRA0, PAYLOAD_EXTRA1, PAYLOAD_EXTRA2, PAYLOAD_VMC, PAYLOAD_COUNT };
 
 static OplPayload payloads[PAYLOAD_COUNT] = {
-    {"ee_core.elf", NULL, 0}, {"bdm_ata_cdvdman.irx", NULL, 0},
+    {NULL, NULL, 0}, {NULL, NULL, 0},
     {"cdvdfsv.irx", NULL, 0}, {"eesync-nano.irx", NULL, 0},
     {"IOPRP.img", NULL, 0}, {"udnl.irx", NULL, 0},
     {"imgdrv.irx", NULL, 0}, {"resetspu.irx", NULL, 0},
@@ -108,21 +109,29 @@ static void freePayloads(void) {
   }
 }
 
+static int oplNeedsVmc(const ArgumentList *arguments) {
+  int needsVmc = 0;
+  for (const Argument *arg = arguments->first; arg; arg = arg->next) {
+    if (arg->isDisabled || !isPS2FileCard(arg)) continue;
+    if (!strcmp(arg->value, "yes")) return -EINVAL; // OPL requires an image path.
+    needsVmc = 1;
+  }
+  return needsVmc;
+}
+
 static int loadPayloads(const LunaOplDevice *device, int needsVmc) {
   payloads[PAYLOAD_CDVDMAN].name = device->cdvdman;
   for (int i = 0; i < 3; i++)
     payloads[PAYLOAD_EXTRA0 + i].name = device->modules[i];
-  const char *slash = strrchr(NEUTRINO_ELF_PATH, '/');
-  if (slash == NULL)
-    return -ENOENT;
-  size_t directoryLength = (size_t)(slash - NEUTRINO_ELF_PATH);
+  const char *path = lunaCoreEntryPath(LUNA_CORE_OPL);
+  char module[PATH_MAX + 1];
   for (int i = 0; i < PAYLOAD_COUNT; i++) {
-    if (payloads[i].name == NULL || (i == PAYLOAD_VMC && !needsVmc))
-      continue;
-    char path[PATH_MAX + 1];
-    if (snprintf(path, sizeof(path), "%.*s/opl/%s", (int)directoryLength,
-                 NEUTRINO_ELF_PATH, payloads[i].name) >= sizeof(path))
-      return -ENAMETOOLONG;
+    if (i != PAYLOAD_CORE) {
+      if (!payloads[i].name || (i == PAYLOAD_VMC && !needsVmc)) continue;
+      int result = lunaCorePath(module, sizeof(module), LUNA_CORE_OPL, payloads[i].name);
+      if (result) return result;
+      path = module;
+    }
     FILE *file = fopen(path, "rb");
     if (file == NULL) {
       return -ENOENT;
@@ -491,12 +500,8 @@ int launchOplTitle(Target *target, ArgumentList *arguments, const char *cheatPay
   lunaGameOptionsRead(&options, arguments);
   uint8_t compat = options.oplCompat;
   int logo = options.ps2Logo;
-  int needsVmc = 0;
-  for (Argument *arg = arguments->first; arg; arg = arg->next) {
-    if (arg->isDisabled || !isPS2FileCard(arg)) continue;
-    if (!strcmp(arg->value, "yes")) return -EINVAL; // OPL requires an image path.
-    needsVmc = 1;
-  }
+  int needsVmc = oplNeedsVmc(arguments);
+  if (needsVmc < 0) return needsVmc;
   result = loadPayloads(device, needsVmc);
   if (!result)
     result = prepareDisc(target, compat, device, &logo);

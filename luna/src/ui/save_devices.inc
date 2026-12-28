@@ -142,7 +142,6 @@ static int vmcOptionsPage(int platform,const char *path,const char *error,
 // new virtual card. The final name and confirmation use the existing writer.
 static int vmcNewCard(int platform,SaveCard *out) {
   if(!platform) {
-#ifdef LUNA_ENABLE_PSXCORE
     int selected=0;
     BrowserSelector list={.selected=-1};
     fileMenuResume(&list);
@@ -157,9 +156,6 @@ static int vmcNewCard(int platform,SaveCard *out) {
       if(input&PAD_CIRCLE)return 0;
       if(input&PAD_CROSS){platform=selected+1;break;}
     }
-#else
-    platform=LUNA_VMC_PS2;
-#endif
   }
   BrowserRoot *roots=calloc(BROWSER_MAX_ROOTS,sizeof(*roots));
   if(!roots)return 0;
@@ -216,13 +212,11 @@ static void vmcPickerDraw(VmcCatalog *catalog,int selected,int filter,int direct
   saveGridBox(left,mid-92,right-left,1,seam);
   saveGridBox(left,mid+92,right-left,1,seam);
   const char *category=filter?vmcPlatformName(filter):lunaText("All cards");
-#ifdef LUNA_ENABLE_PSXCORE
   if(!destination) {
     saveMenuChoice(left+24,right-24,filterY,category);
     drawIcon(left,filterY,5,ColorSelectedText,ICON_L1);
     drawIcon(right-getIconWidth(ICON_R1),filterY,5,ColorSelectedText,ICON_R1);
   } else
-#endif
     fileMenuHeading(left+24,filterY,right-24,category);
   uiListScrollbarDraw(&list->pageFocus.scrollbar,304,top,top+4*step+getFontLineHeight(),
                       count,first,5,6,1);
@@ -263,14 +257,10 @@ static void vmcPickerDraw(VmcCatalog *catalog,int selected,int filter,int direct
 // Folder access remains available for nonstandard names and very large drives.
 static int vmcFolders(int platform,SaveCard *destination) {
   if(!platform) {
-#ifdef LUNA_ENABLE_PSXCORE
     int row=ps1Action("Virtual Cards","","Choose a console.",
         (const char *const[]){"PlayStation","PlayStation 2"},2,1);
     if(row<0)return 0;
     platform=row?LUNA_VMC_PS2:LUNA_VMC_PS1;
-#else
-    platform=LUNA_VMC_PS2;
-#endif
   }
   BrowserRoot *roots=calloc(BROWSER_MAX_ROOTS,sizeof(*roots));
   if(!roots)return 0;
@@ -294,9 +284,7 @@ static int vmcFindSelection(VmcCatalog *catalog,const char *path) {
 
 static int vmcPicker(VmcEditor *editor,const SaveCard *from,SaveCard *to) {
   int filter=from?from->platform:editor->filter;
-#ifdef LUNA_ENABLE_PSXCORE
   int rows[3]={-1,-1,-1};
-#endif
   for(;;) {
     vmcScene(from?"Copy to virtual card":"Virtual Cards",1,1);
     saveMenuText(34,302,vmcMidY()-10,lunaText("Finding virtual cards..."),HeaderTextColor);
@@ -332,7 +320,6 @@ static int vmcPicker(VmcEditor *editor,const SaveCard *from,SaveCard *to) {
         editor->filter=filter;
         free(catalog);return 0;
       }
-#ifdef LUNA_ENABLE_PSXCORE
       if(!from && (input&(PAD_L1|PAD_R1))) {
         if(item)strcpy(editor->lastPath,item->card.path);
         rows[filter]=selected;
@@ -344,7 +331,6 @@ static int vmcPicker(VmcEditor *editor,const SaveCard *from,SaveCard *to) {
         fileMenuResume(&list);
         moved=now;direction=0;continue;
       }
-#endif
       if(input&(PAD_UP|PAD_DOWN|PAD_LEFT|PAD_RIGHT)) {
         int next=fileMenuMove(selected,catalog->count,input&(PAD_UP|PAD_LEFT)?-1:1);
         if(next!=selected) {
@@ -558,9 +544,7 @@ static void vmcSubmenuDraw(void *context,float opacity) {
     float yaw=vmcCardYaw(now);
     int h=vmcPreviewHeight();
     vmcDrawCard(gsGlobal->Width*.585f,mid-9,h*.57f,LUNA_VMC_PS2,1,yaw-.28f,opacity*reveal*58);
-#ifdef LUNA_ENABLE_PSXCORE
     vmcDrawCard(gsGlobal->Width*.65f,mid-9,h*.75f,LUNA_VMC_PS1,1,yaw-.15f,opacity*reveal*84);
-#endif
     vmcPreview(LUNA_VMC_PS2,1,lunaText("Virtual Memory Cards"),
                lunaText("Browse saved games"),NULL,opacity,reveal);
   } else {

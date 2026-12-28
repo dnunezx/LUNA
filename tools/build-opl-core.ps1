@@ -1,11 +1,22 @@
 # Original LUNA code: Danny Nunez (dnunezx) 2026
 [CmdletBinding()]
-param([string]$Image = 'ps2max/dev:v20260228')
+param([string]$Image = 'ps2max/dev:v20260228', [switch]$BuildNeutrino)
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
 $oplRoot = Join-Path $workspace 'opl'
 $outputRoot = Join-Path $workspace 'build-opl-core'
 $pythonCommand = if ($env:OS -eq 'Windows_NT') { 'python' } else { 'python3' }
+if ($BuildNeutrino) {
+    # A hardware launcher needs both PS2 binaries before LUNA is linked.
+    & $pythonCommand (Join-Path $PSScriptRoot 'fetch-dependencies.py') --root $workspace --components neutrino
+    if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the pinned Neutrino dependency.' }
+    $build = 'git config --global --add safe.directory /workspace/neutrino
+        make -C /workspace/neutrino -j2 all EESIO_DEBUG=0 IOPCORE_DEBUG=0
+        make -C /workspace/neutrino copy copy_extra'
+    if ($env:OS -eq 'Windows_NT') { $build = "git config --global core.autocrlf true`n$build" }
+    & docker run --rm -v "${workspace}:/workspace" $Image sh -eu -c ($build.Replace("`r", ""))
+    if ($LASTEXITCODE -ne 0) { throw 'Neutrino build failed.' }
+}
 & $pythonCommand (Join-Path $PSScriptRoot 'fetch-dependencies.py') --root $workspace --components opl
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the pinned OPL dependency.' }
 if (-not (Test-Path -LiteralPath (Join-Path $oplRoot 'ee_core/Makefile'))) {

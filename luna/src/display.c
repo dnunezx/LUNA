@@ -1,4 +1,5 @@
 #include "display.h"
+#include "launcher_data.h"
 #include "options.h"
 #include <errno.h>
 #include <stdio.h>
@@ -45,8 +46,10 @@ void lunaDisplayConfigure(const char *directory) {
     if (modes[i] == LAUNCHER_OPTIONS.vmode) activeMode = (LunaDisplayMode)i;
   displayPath[0] = '\0';
   if (!directory || !directory[0]) return;
-  int length = snprintf(displayPath, sizeof(displayPath), "%s%sdisplay.cfg",
-      directory, directory[strlen(directory) - 1] == '/' ? "" : "/");
+  const char *prefix = launcherDataPrefix(directory, "display.cfg", ".bak");
+  if (!prefix) return;
+  int length = snprintf(displayPath, sizeof(displayPath), "%s%s%sdisplay.cfg",
+      directory, directory[strlen(directory) - 1] == '/' ? "" : "/", prefix);
   if (length < 0 || (size_t)length >= sizeof(displayPath)) {
     displayPath[0] = '\0';
     return;
@@ -71,6 +74,7 @@ static int writeDisplay(const char *path, LunaDisplayMode mode) {
 int lunaDisplaySave(LunaDisplayMode mode) {
   if (mode < 0 || mode >= LUNA_DISPLAY_COUNT) return -EINVAL;
   if (!displayPath[0]) return -EROFS;
+  if (prepareLauncherData(displayPath)) return -EIO;
   char temp[PATH_MAX + 8], backup[PATH_MAX + 8];
   snprintf(temp, sizeof(temp), "%s.tmp", displayPath);
   snprintf(backup, sizeof(backup), "%s.bak", displayPath);

@@ -54,6 +54,11 @@ jobs:
           python3 tools/fetch-dependencies.py --components mmceman psxcore
           python3 tools/fetch-dependencies.py --pin psxcore "$CORE_SHA"
 
+      - name: Prepare the pinned PS2 cores for the hardware launcher
+        if: steps.revision.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: ./tools/build-opl-core.ps1 -BuildNeutrino -Image 'ps2max/dev@sha256:e390699d46818e7c736f414ae5b1789d3ef7d3d914ce646a8a7bd027bd7e4521'
+
       - name: Build hardware and emulator packages and validate runtime
         if: steps.revision.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
         env:

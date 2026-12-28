@@ -39,7 +39,7 @@ jobs:
               printf '%s=%s\n' "$component" "$(git -C "$component" rev-parse HEAD)"
             done
             printf 'build_image=%s\n' "$BUILD_IMAGE"
-          } > output/SOURCE-REVISIONS.txt
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Neutrino and its runtime modules
         shell: bash

@@ -14,10 +14,6 @@
 #include <stdio.h>
 #include <string.h>
 extern unsigned char luna_psx_stub_start[],luna_psx_stub_end[];
-_Static_assert(offsetof(LunaPsxTransfer,argc)==136,"transfer argc offset");
-_Static_assert(offsetof(LunaPsxTransfer,argv)==140,"transfer argv offset");
-_Static_assert(LUNA_PSX_STAGE+LUNA_PSX_CAPACITY<=LUNA_PSX_CONTROL,"stage boundary");
-_Static_assert(LUNA_PSX_CONTROL+sizeof(LunaPsxTransfer)<=LUNA_PSX_STUB,"plan boundary");
 static int prepared;
 _Static_assert(NP_STAGED_ARGS_ADDRESS>=LUNA_PSX_STUB+4096 &&
     NP_STAGED_ARGS_ADDRESS+sizeof(NpStagedArgs)<=LUNA_PSX_STACK-8192,"launch argument reservation");

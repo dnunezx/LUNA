@@ -36,9 +36,7 @@
 #include "ui/ui.h"
 #include "ui/view_internal.h"
 #include "ui/view_state.h"
-#ifdef LUNA_ENABLE_PSXCORE
 #include "luna_psxcore.h"
-#endif
 #include <dmaKit.h>
 #include <errno.h>
 #include <gsKit.h>
@@ -77,17 +75,13 @@ char lineBuffer[255];
 static uint32_t splashVisibleStartMs;
 static uint32_t libraryReturnFadeStartMs;
 static TargetFilter libraryPlatformFilter = TARGET_ALL;
-#ifdef LUNA_ENABLE_PSXCORE
 static int libraryPlatformFilterLoaded;
-#endif
 
 enum {
   QUICK_SHOW_FAVORITES,
   QUICK_TOGGLE_FAVORITE,
   QUICK_OPTIONS,
-#ifdef LUNA_ENABLE_PSXCORE
   QUICK_SWITCH_GAMES,
-#endif
   QUICK_GENRES,
   QUICK_RANDOM,
   QUICK_ACTION_COUNT
@@ -168,7 +162,6 @@ static void libraryStatusLines(int top,const char *text) {
   }
 }
 
-#ifdef LUNA_ENABLE_PSXCORE
 static void drawGameModeToast(int left) {
   const char *label = targetFilterLabel(libraryPlatformFilter);
   const int top = 16;
@@ -180,15 +173,12 @@ static void drawGameModeToast(int left) {
   uiMenuInkDraw(textLeft,top+8,right-12,7,label,0,LUNA_INK_LABEL,1);
   gsKit_set_test(gsGlobal, GS_ZTEST_ON);
 }
-#endif
 
 #include "library_alphabet.inc"
 
 static int quickActionEnabled(int action,int total) {
   return action==QUICK_SHOW_FAVORITES || action==QUICK_GENRES ||
-#ifdef LUNA_ENABLE_PSXCORE
          action==QUICK_SWITCH_GAMES ||
-#endif
          (total>0 && (action!=QUICK_RANDOM || total>1));
 }
 
@@ -196,23 +186,17 @@ static void drawLibraryQuickMenu(int progress, UILibraryView view,
                                  int favoritesOnly, int isFavorite,
                                  int total, const char *title, QuickFeedback *feedback) {
   if (progress <= 0) return;
-#ifdef LUNA_ENABLE_PSXCORE
   char switchGamesLabel[128];
   snprintf(switchGamesLabel, sizeof(switchGamesLabel), lunaText("Switch Games: %s"),
            targetFilterLabel(libraryPlatformFilter));
-#endif
   const char *labels[] = {
       favoritesOnly ? lunaText("Show All") : lunaText("Show Favorites"),
       isFavorite ? lunaText("Remove from Favorites") : lunaText("Add to Favorites"),
       lunaText("Options"),
-#ifdef LUNA_ENABLE_PSXCORE
       switchGamesLabel,
-#endif
       lunaText("Genres"), lunaText("Random")};
   const IconType icons[] = {ICON_CROSS, ICON_CIRCLE, ICON_TRIANGLE,
-#ifdef LUNA_ENABLE_PSXCORE
                             ICON_L3,
-#endif
                             ICON_SQUARE, ICON_R3};
   int count = libraryQuickActionCount(view);
   int rowHeight = getFontLineHeight() + 10;
@@ -461,12 +445,10 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
   uint32_t entryStartMs = 0;
   uint32_t entryDurationMs = LIBRARY_VIEW_ENTRY_MS;
   int caseViewSwitchPending = 0;
-#ifdef LUNA_ENABLE_PSXCORE
   if (!libraryPlatformFilterLoaded) {
     libraryPlatformFilter = loadLastGameMode(curTarget);
     libraryPlatformFilterLoaded = 1;
   }
-#endif
   LunaAppearance appearance;
   loadAppearance(curTarget, &appearance);
   uint32_t enabledViews = appearance.enabledViews;
@@ -570,10 +552,8 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
   }
   const char *quickMenuMessage = NULL;
   uint32_t quickMenuMessageUntil = 0;
-#ifdef LUNA_ENABLE_PSXCORE
   int gameModeToastActive = 0;
   uint32_t gameModeToastStartMs = 0;
-#endif
   while (1) {
     gsKit_clear(gsGlobal, BGColor);
     gsKit_TexManager_nextFrame(gsGlobal);
@@ -917,7 +897,6 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
     drawLibraryQuickMenu(quickMenuProgress, view,
                          favoritesOnly, titles->total > 0 && allFavoriteFlags[favoriteIndex],
                          titles->total, curTarget->name, &feedback);
-#ifdef LUNA_ENABLE_PSXCORE
     if (gameModeToastActive && !alphabet.open) {
       if ((uint32_t)(quickNow - gameModeToastStartMs) < GAME_MODE_TOAST_MS) {
         drawGameModeToast(leftFavorites ? favoritesLeft + uiMenuInkWidth(lunaText("Favorites"),gsGlobal->Width/2-favoritesLeft) + 16
@@ -926,7 +905,6 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
       } else
         gameModeToastActive = 0;
     }
-#endif
     if (!quickGlassVisible) uiCubeQuickMenuGlassClose();
     if (alphabet.open) drawLibraryAlphabet(&alphabet, titles);
     if (!alphabet.open && quickMenuMessage != NULL && (int32_t)(quickMenuMessageUntil - quickNow) > 0) {
@@ -1044,9 +1022,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
     int quickShortcut = (quickPressed & PAD_CROSS) ? QUICK_SHOW_FAVORITES :
                         (quickPressed & PAD_CIRCLE) ? QUICK_TOGGLE_FAVORITE :
                         (quickPressed & PAD_TRIANGLE) ? QUICK_OPTIONS :
-#ifdef LUNA_ENABLE_PSXCORE
                         (quickPressed & PAD_L3) ? QUICK_SWITCH_GAMES :
-#endif
                         (quickPressed & PAD_SQUARE) ? QUICK_GENRES :
                         (view == UI_VIEW_ORBIT && (quickPressed & PAD_R3)) ? QUICK_RANDOM : -1;
     quickAction = lunaQuickMenuUpdate(&quickMenu, (input & LIBRARY_QUICK_BUTTON) != 0,
@@ -1099,16 +1075,12 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
       if (quickAction < 0)
         continue;
       if (quickAction != QUICK_SHOW_FAVORITES && quickAction != QUICK_GENRES &&
-#ifdef LUNA_ENABLE_PSXCORE
           quickAction != QUICK_SWITCH_GAMES &&
-#endif
           titles->total == 0)
         continue;
       input = quickAction == QUICK_SHOW_FAVORITES ? PAD_SELECT :
               quickAction == QUICK_OPTIONS ? PAD_TRIANGLE :
-#ifdef LUNA_ENABLE_PSXCORE
               quickAction == QUICK_SWITCH_GAMES ? PAD_L3 :
-#endif
               quickAction == QUICK_RANDOM ? PAD_SQUARE : 0;
       favoriteButtonHeld = 0;
       orbitRandomButtonHeld = 0;
@@ -1314,7 +1286,6 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
       libraryListChanged=1;
       goto restart_library_view;
     }
-#ifdef LUNA_ENABLE_PSXCORE
     if (input & PAD_L3) {
       libraryPlatformFilter = (TargetFilter)((libraryPlatformFilter + 1) % 3);
       if (saveLastGameMode(curTarget, libraryPlatformFilter)) {
@@ -1325,7 +1296,6 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
       gameModeToastStartMs = uiNowMs();
       libraryListChanged = 1;
     } else
-#endif
     if ((input & PAD_SELECT) && (!favoritesTabButtonHeld || quickAction == QUICK_SHOW_FAVORITES)) {
       favoritesTabButtonHeld = 1;
       favoritesOnly = !favoritesOnly;
@@ -1671,7 +1641,6 @@ exit:
   return res;
 }
 // Displays Game ID and launches the title
-#ifdef LUNA_ENABLE_PSXCORE
 static void drawPsxLaunchMessage(const char *message,const char *footer,int progress) {
   gsKit_TexManager_nextFrame(gsGlobal);
   gsKit_set_test(gsGlobal,GS_ZTEST_OFF);
@@ -1805,7 +1774,6 @@ static int uiLaunchPs1Cards(Target *target, ArgumentList *arguments) {
     }
   }
 }
-#endif
 
 void uiGameLaunchError(const char *error) {
   // Keep input and library resources alive so the user can correct selections.
@@ -1831,9 +1799,7 @@ void uiGameLaunchError(const char *error) {
 
 int uiLaunchTitleWithCheats(Target *target, ArgumentList *arguments,
                            const LunaCheatSettings *cheats) {
-#ifdef LUNA_ENABLE_PSXCORE
   if(target && target->platform==TARGET_PS1)return uiLaunchPs1Cards(target,arguments);
-#endif
   int ownedArguments = arguments == NULL;
   if (ownedArguments) arguments = loadLaunchArgumentLists(target);
   if (!arguments) {

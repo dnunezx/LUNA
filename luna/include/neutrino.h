@@ -15,8 +15,6 @@ typedef enum {
 
 typedef void (*LaunchProgressCallback)(LaunchStage stage, void *userdata);
 
-// Attempts to find neutrino.elf at current path or one of fallback paths
-int findNeutrinoELF(char *cwdPath);
 // Launches target, passing arguments to Neutrino.
 // Expects arguments to be initialized
 void launchTitle(Target *target, ArgumentList *arguments);

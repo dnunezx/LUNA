@@ -1,5 +1,5 @@
-### // Ambient music
+### Ambient music
 
-The included `APP_LUNA/ambient.adp` plays by default on a fresh setup and uses about 0.52 MiB on the memory card. Copy the entire `APP_LUNA` folder to install it.
+The included `APP_LUNA/AUDIO/ambient.adp` plays by default on a fresh setup and uses about 0.52 MiB on the memory card. Copy the entire `APP_LUNA` folder to install it.
 
 Use **Start → Appearance → Ambient Sound** to turn playback on or off. LUNA keeps your saved setting when you upgrade.

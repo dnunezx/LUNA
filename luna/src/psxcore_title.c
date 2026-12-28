@@ -6,6 +6,7 @@
 #include "psxcore_cue.h"
 #include "luna_psxcore_vmc.h"
 #include "devices/devices.h"
+#include "core_paths.h"
 #include "options.h"
 #include "storage.h"
 #include "psxcore_hash.h"
@@ -69,7 +70,8 @@ const char *lunaPsxHardwareCardRestriction(const Target *target) {
     if(!target || !target->device || (target->device->mode!=MODE_ATA && target->device->mode!=MODE_USB))
         return "This storage device requires virtual PS1 memory cards.";
     if(target->discs) return "Physical PS1 cards require a single-disc launch.";
-    if(!strncasecmp(NEUTRINO_ELF_PATH,"mc1:",4) || !strncasecmp(NEUTRINO_ELF_PATH,"mmce1:",6) ||
+    const char *launcher=lunaLauncherDirectory();
+    if((launcher && (!strncasecmp(launcher,"mc1:",4) || !strncasecmp(launcher,"mmce1:",6))) ||
        !strncasecmp(LUNA_PSXCORE_RETURN_PATH,"mc1:",4))
         return "Physical PS1 cards need console slot 2. Start LUNA from another device.";
     return NULL;
@@ -192,10 +194,6 @@ int lunaPsxPrepareTitleCards(Target *target,int createCards,int codeValidation,
         if(!reason)reason=lunaPsxDiscSetPublish(settings.gameRoot,&discSet,descriptor);
         if(reason)return titleError(error,size,reason);
     }
-    char bootstrap[PATH_MAX+1];const char *slash=strrchr(NEUTRINO_ELF_PATH,'/');
-    if(!slash || (size_t)(slash-NEUTRINO_ELF_PATH)+sizeof("/psxcore-runtime-bootstrap.elf")>sizeof(bootstrap))
-        return titleError(error,size,"Cannot locate PSXCore beside the LUNA runtime.");
-    snprintf(bootstrap,sizeof(bootstrap),"%.*s/psxcore-runtime-bootstrap.elf",(int)(slash-NEUTRINO_ELF_PATH),NEUTRINO_ELF_PATH);
     snprintf(discDevice,sizeof(discDevice),"%u",(unsigned)target->device->index);
     const char *args[LUNA_PSX_MAX_ARGS]={"--file",path,"--backend",source->name,
         "--device",discDevice};unsigned count=6;
@@ -223,7 +221,8 @@ int lunaPsxPrepareTitleCards(Target *target,int createCards,int codeValidation,
         args[count++]="--save-backend";args[count++]=saveSource->name;
         args[count++]="--save-device";args[count++]=saveDevice;
     }
-    reason=lunaPsxPrepare(bootstrap,count,args);
+    reason=lunaPsxPrepare(lunaCoreEntryPath(LUNA_CORE_PSXCORE),count,args);
+    if(reason && !strcmp(reason,"bootstrap-open"))return titleError(error,size,LUNA_INSTALL_ERROR);
     if(reason){snprintf(error,size,lunaText("Cannot prepare PSXCore: %s"),lunaText(reason));return -1;}
     (void)updateLastLaunchedTitle(target->device,target->fullPath);
     return 0;

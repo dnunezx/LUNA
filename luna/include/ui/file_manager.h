@@ -16,7 +16,6 @@ int uiConfirmClearCheats(const char *gameName);
 int uiVmcPs2Slot(Target *target, ArgumentList *arguments, LunaGameOptions *options, int slot);
 int uiVmcPs2Policy(Target *target, ArgumentList *arguments, LunaGameOptions *options);
 const char *uiVmcCheckPs2(Target *target, ArgumentList *arguments);
-#ifdef LUNA_ENABLE_PSXCORE
 #include "luna_psxcore_vmc.h"
 const char *uiPs1VmcLoad(Target *target, LunaPsxVmcSettings *settings);
 int uiPs1VmcRetry(Target *target, const char *error);
@@ -30,6 +29,5 @@ void uiPs1VmcManage(const LunaPsxVmcSettings *settings, int slot);
 void uiPs1VmcDescribe(const LunaPsxVmcSettings *settings, char name[64], char slots[2][32]);
 // Returns STORAGE_UI_REFRESH only after saving a playlist and requesting a scan.
 int uiPs1DiscManage(Target *target);
-#endif
 
 #endif

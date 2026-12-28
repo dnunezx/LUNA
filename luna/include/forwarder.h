@@ -2,7 +2,7 @@
 #define _FORWARDER_H_
 
 
-// Quickly forwards the image to Neutrino without loading the UI
-int forwardBoot();
+// Forward an image to its selected PS2 core without loading the UI.
+int forwardBoot(const char *bootPath, const char **problem);
 
 #endif

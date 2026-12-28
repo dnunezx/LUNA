@@ -148,9 +148,6 @@ static VmcCatalog *vmcCatalogOpen(const SaveCard *from) {
   }
   int queued=0;
   for(int platform=LUNA_VMC_PS2;platform>=LUNA_VMC_PS1;--platform) {
-#ifndef LUNA_ENABLE_PSXCORE
-    if(platform==LUNA_VMC_PS1)continue;
-#endif
     if(from && from->platform!=platform)continue;
     int count=vmcCollectRoots(platform,roots);
     for(int i=0;i<count;i++) {

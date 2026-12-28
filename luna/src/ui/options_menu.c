@@ -61,11 +61,9 @@ typedef struct {
   int saveError;
   const char *saveErrorLabel;
   char vmcStatus[192];
-#ifdef LUNA_ENABLE_PSXCORE
   LunaPsxVmcSettings ps1Cards;
   int ps1CardsReady;
   char ps1SetName[64], ps1SlotStatus[2][32];
-#endif
   GameSection gameSection;
   int selectedGameHubRow;
   int selectedGameRow;
@@ -84,7 +82,6 @@ typedef struct {
 
 static int uiArgumentListLoop(OptionsMenuState *state);
 
-#ifdef LUNA_ENABLE_PSXCORE
 static void loadPs1Cards(OptionsMenuState *state) {
   const char *error = uiPs1VmcLoad(state->target, &state->ps1Cards);
   state->ps1CardsReady = error == NULL;
@@ -95,7 +92,6 @@ static void loadPs1Cards(OptionsMenuState *state) {
       snprintf(state->ps1SlotStatus[slot], sizeof(state->ps1SlotStatus[slot]), "%s", "Unavailable");
   } else uiPs1VmcDescribe(&state->ps1Cards, state->ps1SetName, state->ps1SlotStatus);
 }
-#endif
 
 static const char *const gameRowLabels[LUNA_GAME_ROW_COUNT] = {
     "Fast Disc Reads", "Synchronous Disc Reads",
@@ -265,12 +261,10 @@ static int editGameInput(OptionsMenuState *state, int input) {
           state->titleArgumentsChanged=1;state->vmcStatus[0]=0;
         }
       }
-#ifdef LUNA_ENABLE_PSXCORE
       else if(state->selectedGameRow && (input & PAD_CROSS)) {
         int result=uiPs1DiscManage(state->target);
         if(result==STORAGE_UI_REFRESH)return result;
       }
-#endif
       return 0;
     }
     if (state->gameSection == GAME_COMPATIBILITY || state->gameSection == GAME_VIDEO) {
@@ -284,10 +278,8 @@ static int editGameInput(OptionsMenuState *state, int input) {
       }
       return 0;
     }
-#ifdef LUNA_ENABLE_PSXCORE
     if (!state->ps1CardsReady && (input & PAD_CROSS) &&
         uiPs1VmcRetry(state->target, state->vmcStatus)) loadPs1Cards(state);
-#endif
     return 0;
   }
 
@@ -439,7 +431,6 @@ static int handleGameInput(OptionsMenuState *state, int input) {
       error = lunaText("Could not save cheat selections");
     }
     free(before);
-#ifdef LUNA_ENABLE_PSXCORE
   } else if (section == GAME_MEMORY_CARDS && state->target->platform == TARGET_PS1) {
     if (!state->ps1CardsReady) return editGameInput(state, input);
     if (row == 3) {
@@ -467,7 +458,6 @@ static int handleGameInput(OptionsMenuState *state, int input) {
     }
     // Manage can change card contents even when the assignment stays the same.
     uiPs1VmcDescribe(&state->ps1Cards, state->ps1SetName, state->ps1SlotStatus);
-#endif
   } else {
     ArgumentList *before = copyOptionsArguments(state->titleArguments);
     if (!before) goto noMemory;

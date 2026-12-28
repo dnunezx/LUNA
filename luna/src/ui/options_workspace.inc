@@ -34,7 +34,6 @@ static const OptionsWorkspaceRow *owDescribeRow(OptionsMenuState *s, int row) {
       static const char *const labels[]={"Card assignment","Slot 1","Slot 2","Manage cards","Slot 1 source"};
       label=labels[row];
       help="Games using the same cards share their saved data. Missing default cards are created at launch.";
-#ifdef LUNA_ENABLE_PSXCORE
       value=!s->ps1CardsReady ? s->vmcStatus[0] ? "Unavailable" : "Open" : row==0 ? s->ps1SetName :
             row<3 ? s->ps1SlotStatus[row-1] : ">";
       if(s->target->device && s->target->device->mode==MODE_MMCE) {
@@ -53,7 +52,6 @@ static const OptionsWorkspaceRow *owDescribeRow(OptionsMenuState *s, int row) {
             snprintf(out->value,sizeof(out->value),lunaText("Default: %s"),lunaText(value));
         }
       }
-#endif
     } else if (section == GAME_DISCS) {
       unsigned count=s->target->discs ? s->target->discs->count : 1;
       int disc=s->gameOptions.ps1StartDisc;
@@ -108,12 +106,8 @@ static const OptionsWorkspaceRow *owDescribeRow(OptionsMenuState *s, int row) {
 static void owSummary(OptionsMenuState *s, GameSection section, char *out, size_t size) {
   if (section==GAME_MEMORY_CARDS) {
     snprintf(out,size,"%s",lunaText(s->target->platform==TARGET_PS1 ?
-#ifdef LUNA_ENABLE_PSXCORE
         s->ps1CardsReady ? lunaPsxVmcSlot1Source(&s->ps1Cards)==LUNA_PS1_SLOT1_VIRTUAL ? s->ps1SetName :
           uiPs1VmcSlot1SourceLabel(lunaPsxVmcSlot1Source(&s->ps1Cards)) : s->vmcStatus[0] ? "Unavailable" : "Open to load cards"
-#else
-        "Shared cards"
-#endif
         : s->gameOptions.vmcEnabled ? "Enabled" : "Physical cards"));
   } else if (section==GAME_COMPATIBILITY) {
     int enabled=0;
@@ -202,10 +196,8 @@ static void optionsCubeBegin(void *context) {
   s->selectedGameRow=s->workspaceRows[s->gameSection];
   s->vmcStatus[0]=0;
   if(s->gameSection==GAME_CHEATS)reloadGameCheats(s,0);
-#ifdef LUNA_ENABLE_PSXCORE
   if(s->target->platform==TARGET_PS1 && s->gameSection==GAME_MEMORY_CARDS && !s->ps1CardsReady)
     loadPs1Cards(s);
-#endif
   s->pageFocus=(LunaCubePageFocus){.selected=-1};
 }
 

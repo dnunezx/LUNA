@@ -2639,10 +2639,8 @@ int uiConfirmClearCheats(const char *gameName) {
                    actions, 2, 0) == 1;
 }
 
-#ifdef LUNA_ENABLE_PSXCORE
 #include "ps1_vmc.inc"
 #include "ps1_discs.inc"
-#endif
 #include "vmc_manager.inc"
 
 enum {

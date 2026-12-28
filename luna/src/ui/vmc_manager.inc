@@ -10,9 +10,7 @@ static const char *vmcNoStorageHelp(void) {
 }
 typedef struct {
   Target *target; ArgumentList *arguments; LunaGameOptions *options; int slot;
-#ifdef LUNA_ENABLE_PSXCORE
   LunaPsxVmcSettings *ps1;
-#endif
 } VmcAssignment;
 static void vmcProgress(unsigned percent) {
   static unsigned previous=101;
@@ -78,17 +76,12 @@ const char *uiVmcCheckPs2(Target *target,ArgumentList *arguments) {
   return NULL;
 }
 static int vmcCollectRoots(int platform,BrowserRoot *roots) {
-#ifndef LUNA_ENABLE_PSXCORE
-  (void)platform;
-#endif
   int count=0;
   for(int i=0;i<MAX_DEVICES;++i) {
     const char *path=NULL;
-#ifdef LUNA_ENABLE_PSXCORE
     char ps1Root[8];
     if(platform==LUNA_VMC_PS1) {if(deviceModeMap[i].mode!=MODE_MMCE && deviceModeMap[i].mode!=MODE_UDPFS && lunaPsxVmcDevice(&deviceModeMap[i],ps1Root))path=ps1Root;}
     else
-#endif
       path=storageVMCRoot(&deviceModeMap[i]);
     if(path)count=addRoot(roots,count,path,path);
   }
@@ -106,11 +99,9 @@ static int vmcCreateNamedFor(int platform,const char *directory,char path[256],i
     ps1Message(platform==LUNA_VMC_PS1?"Choose a .vmc filename.":"Use .bin, .vmc, .ps2 or .mc2 for the new card.");
     return 0;
   }
-#ifdef LUNA_ENABLE_PSXCORE
   if(platform==LUNA_VMC_PS1 && (!lunaPsxRootLength(path) || !np_file_card_path_valid(path+lunaPsxRootLength(path)))) {
     ps1Message("PS1 card names must end in .vmc inside /POPS/CARDS.");return 0;
   }
-#endif
   if(!ps1Confirm("Create card?",platform==LUNA_VMC_PS1?"Create a formatted 128 KB card?":"Create a formatted 8 MB card?"))return 0;
   ps1Busy("Creating memory card...");const char *error=lunaVmcCreate(path,platform,vmcProgress);
   if(error)ps1Message(error);
@@ -129,7 +120,6 @@ static int vmcAssignSelected(const char *path,void *context) {
   VmcAssignment *a=context;
   const char *error=lunaVmcReady(path,a->target->platform==TARGET_PS1?LUNA_VMC_PS1:LUNA_VMC_PS2);
   if(error){ps1Message(error);return 0;}
-#ifdef LUNA_ENABLE_PSXCORE
   if(a->ps1) {
     char root[8],cards[2][NP_FILE_PATH_BYTES],selectedRoot[8];unsigned char volume[16],gameVolume[16];
     if(a->ps1->mode==LUNA_PS1_CARDS_DEFAULT){error=lunaPsxVmcPrepareForLaunch(a->ps1,1);if(error){ps1Message(error);return 0;}}
@@ -148,7 +138,6 @@ static int vmcAssignSelected(const char *path,void *context) {
     error=lunaPsxVmcPrepareForLaunch(&next,0);if(error){ps1Message(error);return 0;}
     *a->ps1=next;return 1;
   }
-#endif
   const char *root=storageVMCRoot(a->target->device);
   if(!root){ps1Message("File cards need enabled local storage.");return 0;}
   size_t n=strlen(root);while(n && root[n-1]=='/')--n;
@@ -185,13 +174,11 @@ static int vmcAssignToGame(int platform,const char *path) {
   free(games);if(!target)return 0;
   static const char *const slots[]={"Slot 1","Slot 2"};int slot=ps1Action("Assign",target->name,"Choose a slot.",slots,2,0);if(slot<0)return 0;
   VmcAssignment assignment={.target=target,.slot=slot};int changed=0;
-#ifdef LUNA_ENABLE_PSXCORE
   if(platform==LUNA_VMC_PS1) {
     LunaPsxVmcSettings settings;const char *error=uiPs1VmcLoad(target,&settings);if(error){ps1Message(error);return 0;}
     assignment.ps1=&settings;changed=vmcAssignSelected(path,&assignment);
     if(changed){error=lunaPsxVmcSave(&settings);if(error){ps1Message(error);return 0;}}
   } else
-#endif
   {
     ArgumentList *arguments=loadLaunchArgumentLists(target);
     if(!arguments){ps1Message("Cannot read game settings. Existing assignments were preserved.");return 0;}
@@ -265,12 +252,10 @@ static int vmcCardActions(int platform,const char *path,VmcAssignCard assign,voi
       const char *ps2Candidates[]={candidates[0],candidates[1],candidates[2],candidates[3],candidates[10]};
       int image=ps1Action("Recover",path,"Choose the candidate to retain. Every candidate is backed up first.",platform==LUNA_VMC_PS1?candidates:ps2Candidates,platform==LUNA_VMC_PS1?11:5,0);if(image<0)continue;
       int blank=platform==LUNA_VMC_PS1?image==10:image==4;
-#ifdef LUNA_ENABLE_PSXCORE
       if(image==9) {
         snprintf(folder,sizeof(folder),"%s",path);char *slash=strrchr(folder,'/');if(slash)*slash=0;
         ps1Recover(folder);continue;
       }
-#endif
       if(!ps1Confirm("Recover this card?","All candidates will be copied and verified before restoring your choice."))continue;
       ps1Busy("Backing up candidates and recovering the card...");error=lunaVmcRecover(path,blank?".blank":lunaVmcRecoverySuffixes[image],platform,vmcProgress);
     }
@@ -438,7 +423,6 @@ int uiVmcPs2Policy(Target *target,ArgumentList *arguments,LunaGameOptions *optio
   } while(browserPageSection);
   return 0;
 }
-#ifdef LUNA_ENABLE_PSXCORE
 static int uiPs1VmcSlotPage(Target *target,LunaPsxVmcSettings *settings,int slot,int *selected) {
   static const char *const choices[]={"Choose existing cards","Create","Manage card"};
   int choice=*selected=ps1Action("Virtual Memory Cards",target->name,"Both slots use one save drive. Each slot can use a different card.",choices,3,*selected);if(choice<0)return 0;
@@ -507,4 +491,3 @@ int uiPs1VmcPolicy(Target *target,LunaPsxVmcSettings *settings) {
   } while(browserPageSection);
   return 0;
 }
-#endif

@@ -38,8 +38,6 @@ typedef struct {
   int noInit;
 } LauncherOptions;
 
-// Path to Neutrino ELF. Initialized in main() during init.
-extern char NEUTRINO_ELF_PATH[PATH_MAX + 1];
 // Options
 extern LauncherOptions LAUNCHER_OPTIONS;
 

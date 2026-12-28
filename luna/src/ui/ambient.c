@@ -101,13 +101,29 @@ void ambientConfigure(const char *bootPath, const char *directory) {
   }
 }
 
-static FILE *openAudio(const char *path) {
+static FILE *openTrack(const char *path) {
   FILE *file = fopen(path, "rb");
   if (file && inspectAudio(file)) {
     fclose(file);
     return NULL;
   }
   return file;
+}
+
+static FILE *openAudio(const char *flatPath) {
+  // Look in the package's AUDIO folder on the resolved device, then try
+  // the original location for older installations and the emulator.
+  const char *slash = strrchr(flatPath, '/');
+  if (slash) {
+    char path[PATH_MAX + 1];
+    int length = snprintf(path, sizeof(path), "%.*s/AUDIO/ambient.adp",
+                          (int)(slash - flatPath), flatPath);
+    if (length > 0 && (size_t)length < sizeof(path)) {
+      FILE *file = openTrack(path);
+      if (file) return file;
+    }
+  }
+  return openTrack(flatPath);
 }
 
 static FILE *openBootAudio(void) {

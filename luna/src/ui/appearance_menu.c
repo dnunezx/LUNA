@@ -472,9 +472,7 @@ int uiAppearanceLoop(Target *target) {
 }
 
 enum { DEFAULT_LOGO, DEFAULT_CORE, DEFAULT_STARTUP_VIEW,
-#ifdef LUNA_ENABLE_PSXCORE
        DEFAULT_PS1_CARDS,
-#endif
        DEFAULT_PS2_CARDS, DEFAULT_COUNT };
 typedef struct {
   Target *target;int logo,core;const char *error;
@@ -485,9 +483,7 @@ typedef struct {
 static const char *defaultsLabel(void *context,int row) {
   (void)context;
   static const char *const labels[] = {"PlayStation 2 logo", "Game core", "Startup view",
-#ifdef LUNA_ENABLE_PSXCORE
       "PlayStation memory cards",
-#endif
       "PlayStation 2 memory cards"};
   return labels[row];
 }
@@ -495,9 +491,7 @@ static const char *defaultsValue(void *context,int row) {
   DefaultsEditor *s=context;
   if(row==DEFAULT_STARTUP_VIEW)return lunaNavViewLabel(s->startupView);
   if(row>DEFAULT_STARTUP_VIEW && storageConfigError())return "Unavailable";
-#ifdef LUNA_ENABLE_PSXCORE
   if(row==DEFAULT_PS1_CARDS)return uiPs1VmcSlot1SourceLabel(STORAGE_SETTINGS.ps1CardDefault);
-#endif
   if(row==DEFAULT_PS2_CARDS)return STORAGE_SETTINGS.ps2VirtualCards?"Virtual cards":"Physical cards";
   return row==DEFAULT_CORE?(s->core?"OPL":"Neutrino"):(s->logo?"On":"Off");
 }
@@ -506,13 +500,11 @@ static const char *defaultsDescription(void *context,int row) {
   if(row>DEFAULT_STARTUP_VIEW && storageConfigError())return storageConfigProblem();
   if(s->error)return s->error;
   if(row==DEFAULT_STARTUP_VIEW)return "Choose the enabled library view LUNA opens at startup.";
-#ifdef LUNA_ENABLE_PSXCORE
   if(row==DEFAULT_PS1_CARDS) {
     if(STORAGE_SETTINGS.ps1CardDefault==LUNA_PS1_SLOT1_MMCE)
       return "Needs sd2psXtd with PS1 Game ID enabled and an existing channel 1 image for this game.";
     return "Physical PS1 cards use console slot 2 for single-disc USB and exFAT HDD games. Other sources use virtual cards.";
   }
-#endif
   if(row==DEFAULT_PS2_CARDS && STORAGE_SETTINGS.mmceMode==MMCE_SHARED)
     return storageCardConflict(&STORAGE_SETTINGS) ?
         "MMCE Shared requires physical PS2 cards. Disable file VMCs." : "MMCE Shared uses physical PS2 cards.";
@@ -531,11 +523,9 @@ static void defaultsAdjust(void *context,int row,int direction) {
   if(row>DEFAULT_STARTUP_VIEW) {
     if(storageConfigError())return;
     StorageSettings settings=STORAGE_SETTINGS;
-#ifdef LUNA_ENABLE_PSXCORE
     if(row==DEFAULT_PS1_CARDS)
       settings.ps1CardDefault=(settings.ps1CardDefault+(direction<0?LUNA_PS1_SLOT1_DEFAULT-1:1))%LUNA_PS1_SLOT1_DEFAULT;
     else
-#endif
       settings.ps2VirtualCards^=1;
     if(storageCardConflict(&settings)) {
       s->error=UI_PS2_VMC_SHARED_HELP;

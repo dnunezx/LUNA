@@ -1,0 +1,15 @@
+LUNA  /  Package changes
+========================
+
+- Neutrino, OPL and PSXCore each have a folder under APP_LUNA/CORES.
+  Install the complete APP_LUNA folder when upgrading from an older layout.
+- The soundtrack now lives in APP_LUNA/AUDIO. LUNA still checks the old
+  location if the new file is missing.
+- New display, app list and PS2 return-path settings use APP_LUNA/DATA.
+  Existing settings stay in place.
+- About LUNA shows the release version or test revision at the beginning
+  and end of the credits.
+- INSTALL.txt covers new installations and upgrades. The download includes
+  file checksums, the library guide and the original credits and licenses.
+
+Internal HDD startup and the Free McBoot shortcut are unchanged.

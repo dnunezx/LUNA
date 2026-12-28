@@ -1,4 +1,5 @@
 #include "igr_return.h"
+#include "launcher_data.h"
 #include "homebrew_elf.h"
 #include "options.h"
 #include <stdio.h>
@@ -45,8 +46,10 @@ void lunaIgrConfigure(const char *directory, int explicitPath) {
   commandLineOverride = explicitPath;
   *configPath = *customPath = '\0';
   if (!directory || !*directory) return;
-  int length = snprintf(configPath, sizeof(configPath), "%s%sigr.cfg", directory,
-      directory[strlen(directory) - 1] == '/' ? "" : "/");
+  const char *prefix = launcherDataPrefix(directory, "igr.cfg", ".bak");
+  if (!prefix) return;
+  int length = snprintf(configPath, sizeof(configPath), "%s%s%sigr.cfg",
+      directory, directory[strlen(directory) - 1] == '/' ? "" : "/", prefix);
   if (length < 0 || (size_t)length >= sizeof(configPath)) {
     *configPath = '\0';
     return;
@@ -95,7 +98,7 @@ const char *lunaIgrSavePath(const char *path) {
   if (commandLineOverride) return "The launch arguments specify the IGR return path.";
   if (*path && !customPathValid(path)) return "Choose an ELF on a supported device (up to 127 bytes).";
   if (*path && !readableElf(path)) return "Not a supported PS2 ELF executable.";
-  if (!*configPath) return saveError;
+  if (!*configPath || prepareLauncherData(configPath)) return saveError;
 
   char backup[PATH_MAX + 5], staged[PATH_MAX + 5], previous[LUNA_IGR_PATH_SIZE];
   snprintf(backup, sizeof(backup), "%s.bak", configPath);

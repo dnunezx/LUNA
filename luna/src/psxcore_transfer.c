@@ -24,7 +24,7 @@ const char *lunaPsxArgumentsCheck(const char *bootstrap,unsigned argumentCount,
 }
 const char *lunaPsxBootstrapCheck(const void *bytes,size_t size,NpElf *out) {
     const unsigned char *p=bytes;NpElf result={0};int executable=0;
-    if(!p || !out || size<52 || size>LUNA_PSX_CAPACITY)return "bootstrap-size";
+    if(!p || !out || !lunaPsxBootstrapSizeValid(size))return "bootstrap-size";
     if(memcmp(p,"\177ELF",4) || p[4]!=1 || p[5]!=1 || p[6]!=1 || p[7] ||
        u16(p+16)!=2 || u16(p+18)!=8 || u32(p+20)!=1 ||
        u16(p+40)!=52 || u16(p+42)!=32)return "bootstrap-header";

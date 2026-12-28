@@ -10,9 +10,11 @@ core="$workspace/psxcore"
 build_dir="${LUNA_BUILD_DIR:-$frontend/build-psxcore}"
 emulator_build="${LUNA_EMULATOR_OPTION:-ON}"
 
-python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components psxcore
 if [ "$frontend" = "$workspace/luna" ]; then
-  python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components mmceman
+  # Both frontend variants include the shared Neutrino driver definitions.
+  python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace"
+else
+  python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components psxcore
 fi
 development=OFF
 if [ "${LUNA_PSXCORE_DEVELOPMENT:-OFF}" != OFF ] || [ -n "${LUNA_PSXCORE_RUNTIME_ELF:-}" ]; then
@@ -33,7 +35,7 @@ fi
 mkdir -p "$build_dir"
 # Only a completed build publishes provenance; failed updates retain no success stamp.
 rm -f "$build_dir/psxcore-build.txt" "$build_dir/psxcore-build.sha256" \
-  "$build_dir/psxcore-runtime-bootstrap.sha256"
+  "$build_dir/psxcore-runtime-bootstrap.sha256" "$build_dir/luna-core-layout.sha256"
 core_git() { git -c safe.directory="$core" -C "$core" "$@"; }
 core_revision="$(core_git rev-parse HEAD)"
 core_status="$(core_git status --porcelain)"
@@ -78,26 +80,31 @@ if [ ! -f "$runtime_elf" ]; then
   echo "Standalone PSXCore ELF is missing: $runtime_elf" >&2
   exit 1
 fi
+# Validate and stage the exact runtime that the hardware launcher will identify.
+cc -std=c11 -Wall -Wextra -Werror -I"$frontend/include" -I"$core/include" \
+  "$frontend/src/psxcore_transfer.c" "$workspace/tools/validate-psxcore-bootstrap.c" \
+  -o "$build_dir/validate-psxcore-bootstrap"
+case "$emulator_build" in
+  ON) runtime_symbols=retained ;;
+  OFF) runtime_symbols=stripped ;;
+  *) echo "LUNA_EMULATOR_OPTION must be ON or OFF." >&2; exit 1 ;;
+esac
+python3 "$workspace/tools/stage-psxcore-bootstrap.py" "$runtime_elf" "$build_dir" \
+  "$runtime_symbols" "$igr_return_path"
+if [ "$emulator_build" = OFF ]; then
+  core_manifest="$(sha256sum "$workspace/tools/core-runtime.json")"
+  python3 "$workspace/tools/generate-core-layout.py" "$workspace" "$build_dir"
+  layout_hashes="$(cd "$build_dir" && sha256sum luna-core-layout.sha256 luna_core_layout.h)"
+fi
 cmake -S "$frontend" -B "$build_dir" \
   -DCMAKE_BUILD_TYPE=Release \
+  -DLUNA_RELEASE_VERSION="${LUNA_RELEASE_VERSION:-}" \
   -DENABLE_PRINTF=OFF \
   -DLUNA_EMULATOR_BUILD="$emulator_build" \
-  -DLUNA_ENABLE_PSXCORE=ON \
   -DLUNA_PSXCORE_DEVELOPMENT="$development" \
   -DLUNA_PSXCORE_RETURN_PATH="$igr_return_path" \
   -DLUNA_PSXCORE_SOURCE_DIR="$core"
 cmake --build "$build_dir" --parallel 2
-# Build a host-side integration utility from LUNA's actual production validator.
-cc -std=c11 -Wall -Wextra -Werror -I"$frontend/include" -I"$core/include" \
-  "$frontend/src/psxcore_transfer.c" "$workspace/tools/validate-psxcore-bootstrap.c" \
-  -o "$build_dir/validate-psxcore-bootstrap"
-# Both configurations use CMake Release. Only the hardware package drops symbols.
-runtime_symbols=retained
-if [ "$emulator_build" = OFF ]; then
-  runtime_symbols=stripped
-fi
-python3 "$workspace/tools/stage-psxcore-bootstrap.py" "$runtime_elf" "$build_dir" \
-  "$runtime_symbols" "$igr_return_path"
 sha256sum "$build_dir/psxcore-runtime-bootstrap.elf" > "$build_dir/psxcore-runtime-bootstrap.sha256"
 final_revision="$(core_git rev-parse HEAD)"
 final_status="$(core_git status --porcelain)"
@@ -109,6 +116,11 @@ compiler_version="$("$PS2DEV/ee/bin/mips64r5900el-ps2-elf-gcc" -dumpfullversion)
 (
   cd "$build_dir"
   sha256sum luna.elf luna_unc.elf psxcore/libpsxcore.a psxcore-runtime-bootstrap.elf > psxcore-build.sha256
+  if [ "$emulator_build" = OFF ]; then
+    # Refuse to associate the launcher with a manifest or receipt changed mid-build.
+    printf '%s\n' "$core_manifest" "$layout_hashes" | sha256sum -c -
+    printf '%s\n' "$layout_hashes" >> psxcore-build.sha256
+  fi
   {
     printf 'psxcore_revision=%s\n' "$core_revision"
     printf 'runtime_source=%s\n' "$runtime_source"
@@ -117,6 +129,9 @@ compiler_version="$("$PS2DEV/ee/bin/mips64r5900el-ps2-elf-gcc" -dumpfullversion)
       printf 'igr_return=ON\ndisc_swapping=ON\nps1_physical_cards=ON\nigr_return_path=%s\n' "$igr_return_path"
     fi
     printf 'frontend_revision=%s\nfrontend_dirty=%s\n' "$frontend_revision" "$frontend_dirty"
+    if [ "$emulator_build" = OFF ]; then
+      printf 'core_manifest_sha256=%s\n' "${core_manifest%% *}"
+    fi
     printf 'emulator_build=%s\ndevelopment=%s\n' "$emulator_build" "$development"
     sdk_revision="$(git -c safe.directory="$PS2SDK" -C "$PS2SDK" rev-parse HEAD 2>/dev/null || printf unavailable)"
     printf 'ps2sdk_revision=%s\n' "$sdk_revision"

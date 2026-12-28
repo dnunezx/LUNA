@@ -16,26 +16,28 @@ option(LUNA_EMULATOR_BUILD "Enable behavior used only by emulator test builds" O
 option(LUNA_CAMERA_ANIMATIONS "Enable camera animations in library views" ON)
 option(LUNA_CAMERA_LIST_TURN "Turn the selected cover from List into Collections" ON)
 option(LUNA_CAMERA_ORBIT_TRANSITION "Move Collections covers into Orbit" ON)
-option(LUNA_ENABLE_PSXCORE "Build with the experimental PSXCore dependency" OFF)
+# Discard retired switches when reusing a build directory.
+unset(LUNA_ENABLE_PSXCORE CACHE)
+unset(LUNA_CORE_LAYOUT CACHE)
+if(NOT LUNA_EMULATOR_BUILD AND NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/luna_core_layout.h")
+  message(FATAL_ERROR "Generate the hardware core layout with tools/build-luna-psxcore.sh.")
+endif()
 if(LUNA_PSXCORE_DEVELOPMENT)
   message(FATAL_ERROR "The development launch harness is local-only and is not part of production.")
 endif()
 set(LUNA_PSXCORE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../psxcore" CACHE PATH
     "Path to the PSXCore source checkout")
 
-if(LUNA_ENABLE_PSXCORE)
-  if(NOT EXISTS "${LUNA_PSXCORE_SOURCE_DIR}/CMakeLists.txt")
-    message(FATAL_ERROR
-      "PSXCore is missing. Initialize the private psxcore submodule, set "
-      "LUNA_PSXCORE_SOURCE_DIR, or build with LUNA_ENABLE_PSXCORE=OFF.")
-  endif()
-  add_subdirectory("${LUNA_PSXCORE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/psxcore")
+if(NOT EXISTS "${LUNA_PSXCORE_SOURCE_DIR}/CMakeLists.txt")
+  message(FATAL_ERROR "Fetch the pinned dependencies using tools/fetch-dependencies.py.")
 endif()
+add_subdirectory("${LUNA_PSXCORE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/psxcore")
 
 # Source files
 set(SOURCES
     src/main.c
     src/common.c
+    src/core_paths.c
     src/apps.c
     src/igr_return.c
     src/quick_play.c
@@ -124,29 +126,36 @@ set(SOURCES
 
 include(irx.cmake)
 
-# Get git version for build info
+# Use a release name only on that release. Between tags, identify the actual checkout.
 find_package(Git QUIET)
 if(DEFINED LUNA_RELEASE_VERSION AND NOT LUNA_RELEASE_VERSION STREQUAL "")
   set(GIT_VERSION "${LUNA_RELEASE_VERSION}")
 elseif(GIT_FOUND)
+  # The checkout is owned by the runner on bind-mounted CI builds.
+  get_filename_component(LUNA_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
   execute_process(
-        COMMAND ${GIT_EXECUTABLE} describe --always --dirty --tags --exclude nightly
+        COMMAND ${GIT_EXECUTABLE} -c "safe.directory=${LUNA_REPO_ROOT}"
+                describe --always --dirty --tags --match "v[0-9]*" --abbrev=7
         OUTPUT_VARIABLE GIT_VERSION
         OUTPUT_STRIP_TRAILING_WHITESPACE
         ERROR_QUIET
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
-else()
-  set(GIT_VERSION "unknown")
+  string(REGEX REPLACE "^v.*-[0-9]+-g([0-9a-f]+(-dirty)?)$" "\\1" GIT_VERSION "${GIT_VERSION}")
+endif()
+if(NOT GIT_VERSION)
+  set(GIT_VERSION "local")
 endif()
 
-# Set compiler flags
-add_definitions(-DGIT_VERSION=\"${GIT_VERSION}\")
+set_property(SOURCE src/ui/graphics.c APPEND PROPERTY COMPILE_DEFINITIONS GIT_VERSION="${GIT_VERSION}")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/luna-version" CONTENT "${GIT_VERSION}\n")
 
 if(LUNA_EMULATOR_BUILD)
   add_definitions(-DLUNA_EMULATOR_BUILD)
   configure_file(${CMAKE_CURRENT_SOURCE_DIR}/assets/ambient.adp
                  ${CMAKE_CURRENT_BINARY_DIR}/ambient.adp COPYONLY)
+else()
+  set_property(SOURCE src/core_paths.c APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
 endif()
 
 # Create the main executable
@@ -174,15 +183,13 @@ if(LUNA_CAMERA_ANIMATIONS)
     LUNA_CAMERA_ORBIT_TRANSITION=$<BOOL:${LUNA_CAMERA_ORBIT_TRANSITION}>)
 endif()
 
-if(LUNA_ENABLE_PSXCORE)
-  enable_language(ASM)
-  set(LUNA_PSXCORE_RETURN_PATH "mc0:/APP_LUNA/luna.elf" CACHE STRING "PSXCore in-game return path")
-  target_sources(${EE_BIN} PRIVATE src/psxcore_launch.c src/psxcore_transfer.c src/psxcore_transfer.S src/psxcore_library.c src/psxcore_title.c src/psxcore_vmc.c src/psxcore_discset.c src/psxcore_discset_io.c)
-  target_link_libraries(${EE_BIN} PSXCore::core)
-  target_compile_definitions(${EE_BIN} PRIVATE LUNA_ENABLE_PSXCORE=1
-    LUNA_PSXCORE_RETURN_PATH="${LUNA_PSXCORE_RETURN_PATH}")
-  target_link_options(${EE_BIN} PRIVATE -Wl,--defsym=luna_psxcore_heap_limit=1)
-endif()
+set(LUNA_PSXCORE_RETURN_PATH "mc0:/APP_LUNA/luna.elf" CACHE STRING "PSXCore in-game return path")
+target_sources(${EE_BIN} PRIVATE
+    src/psxcore_launch.c src/psxcore_transfer.c src/psxcore_transfer.S
+    src/psxcore_library.c src/psxcore_title.c src/psxcore_vmc.c
+    src/psxcore_discset.c src/psxcore_discset_io.c)
+target_link_libraries(${EE_BIN} PSXCore::core)
+target_compile_definitions(${EE_BIN} PRIVATE LUNA_PSXCORE_RETURN_PATH="${LUNA_PSXCORE_RETURN_PATH}")
 
 # Favor size for storage and setup. Keep speed optimizations for the UI,
 # artwork, and low-level handoffs. Only select LUNA's own C sources.

@@ -1,4 +1,6 @@
 #include "common.h"
+#include "core_paths.h"
+#include "forwarder.h"
 #include "devices/devices.h"
 #include "neutrino.h"
 #include "devices/init.h"
@@ -10,10 +12,9 @@
 #include <strings.h>
 #include <unistd.h>
 
-// Quickly forwards the image to Neutrino without loading the UI
-int forwardBoot() {
+int forwardBoot(const char *bootPath, const char **problem) {
   int res;
-  // Forward to Neutrino without loading the UI
+  *problem = NULL;
   if (!LAUNCHER_OPTIONS.noInit)
     res = initModules(LAUNCHER_OPTIONS.mode);
   else
@@ -23,7 +24,8 @@ int forwardBoot() {
   }
 
   char cwd[PATH_MAX + 1];
-  storageConfigure(getcwd(cwd, sizeof(cwd)), LAUNCHER_OPTIONS.mode & STORAGE_SUPPORTED, MODE_NONE, 0);
+  const char *directory = getcwd(cwd, sizeof(cwd));
+  storageConfigure(directory, LAUNCHER_OPTIONS.mode & STORAGE_SUPPORTED, MODE_NONE, 0);
   res = storageConfigError();
   if (res) return res;
 
@@ -32,11 +34,8 @@ int forwardBoot() {
     return -ENODEV;
   }
 
-  if ((res = tryFile(LAUNCHER_OPTIONS.image)) < 0) {
-    return -ENOENT;
-  }
-
-  if (findNeutrinoELF(NULL)) {
+  *problem = lunaCoresConfigureBoot(bootPath, directory);
+  if (*problem || tryFile(LAUNCHER_OPTIONS.image) < 0) {
     return -ENOENT;
   }
 

@@ -10,11 +10,7 @@ static int saveDestinationAllowed(int platform,const char *path) {
       strstr(relative,".luna-") || strstr(relative,".backup-") ||
       strstr(relative,"/../") || strstr(relative,"/./"))return 0;
   if(platform==LUNA_VMC_PS1) {
-#ifdef LUNA_ENABLE_PSXCORE
     return np_file_card_path_valid(relative);
-#else
-    return 0;
-#endif
   }
   const char *ext=strrchr(relative,'.');
   return ext && (!strcasecmp(ext,".bin") || !strcasecmp(ext,".vmc") ||

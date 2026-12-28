@@ -5,13 +5,11 @@
 #include "ui/ui.h"
 #include "options.h"
 #include "devices/title_id.h"
-#ifdef LUNA_ENABLE_PSXCORE
 #include "luna_psxcore_library.h"
 #include "luna_psxcore_discset.h"
 #include "luna_psx_storage.h"
 #include "psxcore_cue.h"
 #include "psxcore_vcd.h"
-#endif
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -23,16 +21,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#if defined(LUNA_ENABLE_PSXCORE) && defined(_EE)
+#ifdef _EE
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>
 #define VCD_DIRECTORY_STAMPS
 #endif
 
 typedef struct VcdCatalog VcdCatalog;
-#ifdef LUNA_ENABLE_PSXCORE
 #include "ps1_catalog.inc"
-#endif
 
 // EE readdir drops the size and timestamp which BDM already returned.
 // Read those entries directly on PS1-capable volumes only.
@@ -88,7 +84,6 @@ static int readIsoDir(IsoDirectory *dir, const char **name, int *type) {
   return 1;
 }
 
-#ifdef LUNA_ENABLE_PSXCORE
 static VcdStamp vcdStamp(const IsoDirectory *dir, const char *path) {
   VcdStamp stamp = {0};
 #ifdef VCD_DIRECTORY_STAMPS
@@ -112,7 +107,6 @@ static VcdStamp vcdStamp(const IsoDirectory *dir, const char *path) {
 #endif
   return stamp;
 }
-#endif
 
 typedef struct {
   char titleID[12];
@@ -153,14 +147,12 @@ int findISO(TargetList *result, struct DeviceMapEntry *device) {
 
   curRecursionLevel = 1; // Reset recursion level
   VcdCatalog *catalog = NULL;
-#ifdef LUNA_ENABLE_PSXCORE
   VcdCatalog vcds = {0};
   if (!device->replay && ps1Volume(device)) {
     catalog = &vcds;
     // The cache is optional. These drivers cannot publish it by rename.
     vcds.disabled = device->mode == MODE_UDPFS || device->mode == MODE_MMCE;
   }
-#endif
   if (openIsoDir(&directory, device->mountpoint, catalog)) {
     uiSplashError("ERROR: Can't open %s\n", device->mountpoint);
     return -EIO;
@@ -171,28 +163,22 @@ int findISO(TargetList *result, struct DeviceMapEntry *device) {
   if (closeIsoDir(&directory) < 0 && !scanResult)
     scanResult = TITLE_SCAN_PARTIAL;
   int metadataResult = 0;
-#ifdef LUNA_ENABLE_PSXCORE
   if (catalog && scanResult >= 0) {
     metadataResult = resolveVcdCatalog(&vcds, result, device);
     if (metadataResult) scanResult = metadataResult;
   }
-#endif
   if (scanResult >= 0 && result->total) {
     metadataResult = processTitleID(result, device, scanResult == 0);
     if (metadataResult) scanResult = metadataResult;
   }
-#ifdef LUNA_ENABLE_PSXCORE
   if (vcds.dirty && !scanResult) storeVcdCatalog(&vcds, device->mountpoint);
   free(vcds.items);
-#endif
   if (scanResult < 0) return scanResult;
   if (!result->total) return scanResult ? scanResult : -ENOENT;
-#ifdef LUNA_ENABLE_PSXCORE
   if (catalog) {
     metadataResult = lunaPsxGroupTargets(result, scanResult == 0);
     if (metadataResult) return metadataResult;
   }
-#endif
 
   if (result->first == NULL) {
     return scanResult ? scanResult : -ENOENT;
@@ -286,13 +272,11 @@ static int _findISO(IsoDirectory *directory, TargetList *result, struct DeviceMa
       fileext = strrchr(name, '.');
       int isPs1Image = 0;
       int isPlaylist = 0;
-#ifdef LUNA_ENABLE_PSXCORE
       int isVcd = catalog && np_vcd_filename(name);
       isPs1Image = isVcd || (catalog && np_cue_filename(name));
       isPlaylist = catalog && lunaPsxPlaylistFilename(name);
       // PS2 titles on APA are HDL partitions, never metadata-volume ISOs.
       if (device->mode == MODE_HDL && !isPs1Image && !isPlaylist) continue;
-#endif
       if (isPs1Image || isPlaylist || (fileext && !strcasecmp(fileext, ".iso"))) {
         // Generate full path
         strcat(titlePath, name);
@@ -317,9 +301,7 @@ static int _findISO(IsoDirectory *directory, TargetList *result, struct DeviceMa
         strncpy(title->name, name, nameLength);
 
         appendTarget(result, title);
-#ifdef LUNA_ENABLE_PSXCORE
         if (isVcd && !catalog->disabled) rememberVcd(catalog, title, vcdStamp(directory, titlePath));
-#endif
       }
     }
   }
@@ -360,7 +342,6 @@ int processTitleID(TargetList *result, struct DeviceMapEntry *device, int comple
       curTarget = curTarget->next;
       continue;
     }
-#ifdef LUNA_ENABLE_PSXCORE
     if (curTarget->platform == TARGET_PS1) {
       if (curTarget->discs || curTarget->id) { curTarget=curTarget->next; continue; }
       char id[12];
@@ -376,7 +357,6 @@ int processTitleID(TargetList *result, struct DeviceMapEntry *device, int comple
       if (!curTarget->id) { freeTitleCache(cache); return -ENOMEM; }
       curTarget=curTarget->next; continue;
     }
-#endif
 
     // Try to get title ID from cache
     char *titleID = cache ? getCachedTitleID(curTarget->fullPath, cache) : NULL;

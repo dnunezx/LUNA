@@ -1,5 +1,6 @@
 // LUNA 2026
 #include "common.h"
+#include "core_paths.h"
 #include "apps.h"
 #include "display.h"
 #include "ui/display_menu.h"
@@ -52,13 +53,9 @@ static const char rootFallbackPath[] = "/luna/luna.yaml";
 #define LUNA_LIBRARY_OPT_IN_MODES (MODE_USB | MODE_MX4SIO | MODE_MMCE | MODE_ILINK | MODE_UDPFS)
 static ModeType configuredLibraryModes = MODE_NONE;
 
-#ifndef GIT_VERSION
-#define GIT_VERSION "v-0.0.0-unknown"
-#endif
-
 // Does a quick init for options given in argv
 int argInit(const char *bootPath);
-// Initializes modules, LUNA configuration, Neutrino path and device map
+// Initializes modules, LUNA configuration, core paths and device map
 int init(char *elfPath);
 char *resolveRootDevice(char *argv0);
 // Loads LUNA launcher options
@@ -137,15 +134,16 @@ int main(int argc, char *argv[]) {
 
   int res;
   if (LAUNCHER_OPTIONS.image && ((LAUNCHER_OPTIONS.mode != MODE_NONE) && !(LAUNCHER_OPTIONS.mode & MODE_HDL))) {
-    res = forwardBoot();
+    const char *problem = NULL;
+    res = forwardBoot(argv[0][0] == '-' ? NULL : argv[0], &problem);
     init_scr();
-    const char *problem = storageConfigProblem();
+    if (!problem) problem = storageConfigProblem();
     if (problem)
       logString("\n\n%s\n", problem);
     else if (res == -EBADMSG)
       logString("\n\nCannot read game settings.\n");
     else
-      logString("\n\nERROR: Failed to forward to Neutrino: %d\n", res);
+      logString("\n\nERROR: Failed to launch game: %d\n", res);
     goto fail;
   }
 
@@ -327,18 +325,16 @@ int argInit(const char *bootPath) {
   ambientConfigure(bootPath, cwdPath);
   lunaIgrConfigure(cwdPath, commandLineIgrPath);
 
-  // Search for neutrino.elf
-  getcwd(cwdPath, PATH_MAX + 1);
-  if (findNeutrinoELF(cwdPath)) {
-    uiSplashError(lunaText("Couldn't find neutrino.elf\n"));
+  const char *problem = lunaCoresConfigureBoot(bootPath, cwdPath);
+  if (problem) {
+    uiSplashError("%s", lunaText(problem));
     return -ENOENT;
   }
-
-  storageProtectRuntime(NEUTRINO_ELF_PATH);
+  storageProtectRuntime(lunaLauncherDirectory());
   return 0;
 }
 
-// Initializes modules, LUNA configuration, Neutrino path and device map
+// Initializes modules, LUNA configuration, core paths and device map
 int init(char *elfPath) {
   int initialModules = 0;
   if (elfPath) {
@@ -382,15 +378,13 @@ int init(char *elfPath) {
   rocketFavoritesConfigure(elfPath);
   lunaIgrConfigure(elfPath, commandLineIgrPath);
 
-  // Search for neutrino.elf
-  res = findNeutrinoELF(elfPath);
+  const char *problem = lunaCoresConfigure(elfPath);
   free(elfPath);
-  if (res < 0) {
-    uiSplashError(lunaText("Couldn't find neutrino.elf\n"));
+  if (problem) {
+    uiSplashError("%s", lunaText(problem));
     return -ENOENT;
   }
-
-  storageProtectRuntime(NEUTRINO_ELF_PATH);
+  storageProtectRuntime(lunaLauncherDirectory());
   return 0;
 }
 

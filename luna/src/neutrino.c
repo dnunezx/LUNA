@@ -1,5 +1,6 @@
 // LUNA 2026
 #include "common.h"
+#include "core_paths.h"
 #include "devices/devices.h"
 #include "devices/init.h"
 #include "neutrino.h"
@@ -21,18 +22,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
-// Path to Neutrino ELF
-char NEUTRINO_ELF_PATH[PATH_MAX + 1];
-// Neutrino ELF name relative to CWD
-static const char neutrinoELF[] = "neutrino.elf";
-// neutrino.elf fallback paths
-static char *neutrinoMCFallbackPaths[] = {
-    "mcX:/APPS/neutrino/neutrino.elf",
-    "mcX:/NEUTRINO/NEUTRINO.ELF",
-    "mcX:/NEUTRINO/neutrino.elf",
-};
-static char neutrinoStorageFallbackPath[] = "/neutrino/neutrino.elf";
 
 // Arguments
 static char isoArgument[] = "dvd";
@@ -92,7 +81,7 @@ int launchTitleArgumentsFit(Target *target, ArgumentList *arguments, const char 
   size_t bytes = 1024 + strlen(target->fullPath) + returnBytes;
   for (Argument *arg = arguments->first; arg; arg = arg->next)
     bytes += sizeof(char *) + strlen(arg->arg) + (arg->value ? strlen(arg->value) : 0) + 3;
-  bytes += strlen(NEUTRINO_ELF_PATH) + (payload ? strlen(payload) + 16 : 0);
+  bytes += strlen(lunaCoreEntryPath(LUNA_CORE_NEUTRINO)) + (payload ? strlen(payload) + 16 : 0);
   return bytes <= LAUNCH_ARGS_BYTES;
 }
 
@@ -103,7 +92,7 @@ int assembleArgv(ArgumentList *arguments, char **argv[]) {
   int argCount = 1; // argv[0] is always neutrino.elf
   int argSize = 0;
 
-  (*argv)[0] = NEUTRINO_ELF_PATH;
+  (*argv)[0] = (char *)lunaCoreEntryPath(LUNA_CORE_NEUTRINO);
   if (STORAGE_SETTINGS.mmceMode == MMCE_SHARED) {
     // Keep the required option before any custom end-of-options marker.
     char *shared = malloc(32);
@@ -273,70 +262,6 @@ void launchTitleWithCheatProgress(Target *target, ArgumentList *arguments,
   launchELF(argCount, argv);
 }
 
-// Attempts to find neutrino.elf at current path or one of fallback paths
-int findNeutrinoELF(char *cwdPath) {
-  if (cwdPath && cwdPath[0] != '\0') {
-    // If path is valid, try it
-    strcpy(NEUTRINO_ELF_PATH, cwdPath);
-    strcat(NEUTRINO_ELF_PATH, neutrinoELF);
-    if (!tryFile(NEUTRINO_ELF_PATH))
-      return 0;
-  }
-
-#ifdef LUNA_EMULATOR_BUILD
-  // Direct-ELF gameargs replace argv[0], so the forwarder has no CWD path.
-  // Keep its runtime payload discovery beside the emulator's launched ELF.
-  if (!tryFile("host:/neutrino.elf")) {
-    strcpy(NEUTRINO_ELF_PATH, "host:/neutrino.elf");
-    return 0;
-  }
-#endif
-
-  // If neutrino.elf doesn't exist in CWD and all modules are loaded, try fallback paths on storage devices
-  struct DeviceMapEntry *device;
-  for (int i = 0; i < MAX_DEVICES; i++) {
-    NEUTRINO_ELF_PATH[0] = '\0';
-    if (deviceModeMap[i].mode == MODE_NONE)
-      break;
-
-    if (deviceModeMap[i].metadev)
-      device = deviceModeMap[i].metadev;
-    else
-      device = &deviceModeMap[i];
-
-    if (device->mountpoint != NULL) {
-      strcpy(NEUTRINO_ELF_PATH, device->mountpoint);
-      strcat(NEUTRINO_ELF_PATH, neutrinoStorageFallbackPath);
-      if (!tryFile(NEUTRINO_ELF_PATH))
-        return 0;
-    }
-  }
-
-  // Try MMCE if init type is EXTENDED or FULL
-  for (int i = 0; i < 2; i++) {
-    sprintf(NEUTRINO_ELF_PATH, "mmce%d:%s", i, neutrinoStorageFallbackPath);
-    if (!tryFile(NEUTRINO_ELF_PATH))
-      return 0;
-  }
-
-  // Fallback to memory card paths
-  NEUTRINO_ELF_PATH[0] = '\0';
-  for (int i = 0; i < 2; i++) {
-    for (int j = 0; j < (sizeof(neutrinoMCFallbackPaths) / sizeof(char *)); j++) {
-      neutrinoMCFallbackPaths[j][2] = i + '0';
-      if (!tryFile(neutrinoMCFallbackPaths[j])) {
-        strcpy(NEUTRINO_ELF_PATH, neutrinoMCFallbackPaths[j]);
-        return 0;
-      }
-    }
-  }
-
-  if (NEUTRINO_ELF_PATH[0] == '\0') {
-    return -ENOENT;
-  }
-  return 0;
-}
-
 __attribute__((section("._launch_args"))) // Place launchArgs in the _launch_args memory section
 __attribute__((aligned(16)))              // Align the pointer
 static char launchArgs[LAUNCH_ARGS_BYTES] __attribute__((aligned(16)));
@@ -376,7 +301,7 @@ int launchELF(int argc, char *argv[]) {
   if (!(ret == 0 && elfdata.epc != 0)) {
     init_scr();
     scr_clear();
-    scr_printf(".\n\n\n\tFailed to load neutrino.elf: %d\n", ret);
+    scr_printf("\n\n\n\t%s\n", LUNA_INSTALL_ERROR);
     __builtin_trap();
   }
 

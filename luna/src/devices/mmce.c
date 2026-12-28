@@ -1,5 +1,6 @@
 // Implements support for MMCE devices
 #include "common.h"
+#include "core_paths.h"
 #include "devices/devices.h"
 #include "storage.h"
 #include "ui/ui.h"
@@ -70,7 +71,8 @@ unsigned int mmceMountVMC(char *titleID, int switchLauncherCard) {
     launcherCard[2] = i;
     // Warksmith's boot-card guard: only switch the launcher card when the
     // game core can restore it before returning to LUNA.
-    if (!switchLauncherCard && !strncmp(NEUTRINO_ELF_PATH, launcherCard, 4))
+    if (!switchLauncherCard && (!strncmp(lunaLauncherDirectory(), launcherCard, 4) ||
+                                !strncmp(lunaLauncherDirectory(), mmceMountpoint, 6)))
       continue;
 
     // Ping MMCE first to make sure the device is present
