@@ -9,6 +9,68 @@
 #include <string.h>
 #include <unistd.h>
 
+struct DeviceMapEntry *targetMetadataDevice(const Target *target) {
+  return target->device->metadev ? target->device->metadev : target->device;
+}
+
+const char *targetMetadataKey(const Target *target, char setPath[TARGET_SET_PATH_BYTES]) {
+  if (target->discs && target->discs->key[0]) {
+    snprintf(setPath, TARGET_SET_PATH_BYTES, "/@PS1SET/%s", target->discs->key);
+    return setPath;
+  }
+  int offset = getRelativePathIdx(target->fullPath);
+  return target->fullPath + (offset < 0 ? 0 : offset);
+}
+
+static int compareKey(const TargetKey *entry, const struct DeviceMapEntry *device, const char *path) {
+  uintptr_t left = (uintptr_t)targetMetadataDevice(entry->target);
+  uintptr_t right = (uintptr_t)device;
+  if (left != right) return left < right ? -1 : 1;
+  return strcmp(entry->path, path);
+}
+
+static int compareEntries(const void *left, const void *right) {
+  const TargetKey *b = right;
+  return compareKey(left, targetMetadataDevice(b->target), b->path);
+}
+
+int buildTargetLookup(const TargetList *titles, TargetKey **entries) {
+  int count = 0, sets = 0;
+  *entries = NULL;
+  for (Target *t = titles->first; t; t = t->next) {
+    if (count >= titles->total) return -EINVAL;
+    if (count > UINT16_MAX) return -EOVERFLOW;
+    count++;
+    if (t->discs && t->discs->key[0]) sets++;
+  }
+  if (!count) return 0;
+  // Only synthetic keys need storage. Keep them in the same block as the index.
+  TargetKey *keys = malloc(count * sizeof(*keys) + sets * TARGET_SET_PATH_BYTES);
+  if (!keys) return -ENOMEM;
+  char *setPath = (char *)(keys + count);
+  int i = 0;
+  for (Target *t = titles->first; t; t = t->next) {
+    keys[i++] = (TargetKey){targetMetadataKey(t, setPath), t};
+    if (t->discs && t->discs->key[0]) setPath += TARGET_SET_PATH_BYTES;
+  }
+  qsort(keys, count, sizeof(*keys), compareEntries);
+  *entries = keys;
+  return count;
+}
+
+int findTargetMatches(const TargetKey *entries, int count, const struct DeviceMapEntry *device,
+                      const char *path, const TargetKey **matches) {
+  int low = 0, high = count;
+  while (low < high) {
+    int middle = low + (high - low) / 2;
+    if (compareKey(&entries[middle], device, path) < 0) low = middle + 1;
+    else high = middle;
+  }
+  *matches = entries + low;
+  while (high < count && !compareKey(&entries[high], device, path)) high++;
+  return high - low;
+}
+
 // Completely frees TargetList. Passed pointer will not be valid after this function executes
 void freeTargetList(TargetList *result) {
   if (!result) return;

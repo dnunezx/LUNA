@@ -5,7 +5,6 @@
 #include <stddef.h>
 #include <stdint.h>
 struct Target;
-struct LunaPsxVmcSettings;
 #define LUNA_PSX_STAGE 0x01000000u
 #define LUNA_PSX_CAPACITY 0x00400000u
 #define LUNA_PSX_CONTROL 0x01401000u
@@ -28,10 +27,8 @@ const char *lunaPsxPrepare(const char *bootstrap,unsigned argumentCount,
     const char *const arguments[]);
 void lunaPsxExecute(void) __attribute__((noreturn));
 // 0: staged, 1: missing cards require explicit creation, -1: preparation error.
-// codeValidation: 0 = off, 1 = on, -1 = saved choice (default off).
-// hdtvFix: 0 = off, 1 = on, -1 = saved choice (default off).
-// startDisc: zero based, or -1 for the saved choice (default Disc 1).
-int lunaPsxPrepareTitleCards(struct Target *target, const struct LunaPsxVmcSettings *selection,
-    int createCards, int codeValidation, int hdtvFix, int startDisc, char *error, size_t size,
+// startDisc is zero-based.
+int lunaPsxPrepareTitleCards(struct Target *target, int createCards, int codeValidation,
+    int hdtvFix, int startDisc, char *error, size_t size,
     int (*progress)(uint64_t completed, uint64_t total));
 #endif

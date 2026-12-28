@@ -94,8 +94,8 @@ static const char *checkDiscIds(const Target *target) {
     return NULL;
 }
 
-int lunaPsxPrepareTitleCards(Target *target,const LunaPsxVmcSettings *selection,
-    int createCards,int codeValidation,int hdtvFix,int startDisc,char *error,size_t size,int (*progress)(uint64_t,uint64_t)) {
+int lunaPsxPrepareTitleCards(Target *target,int createCards,int codeValidation,
+    int hdtvFix,int startDisc,char *error,size_t size,int (*progress)(uint64_t,uint64_t)) {
     const PsxStorage *source=target?psxStorage(target->device):NULL;
     unsigned rootLen=target?lunaPsxRootLength(target->fullPath):0;
     if(!source || target->platform!=TARGET_PS1 || !rootLen)
@@ -109,27 +109,6 @@ int lunaPsxPrepareTitleCards(Target *target,const LunaPsxVmcSettings *selection,
     if(network && !LAUNCHER_OPTIONS.udpfsIp[0])
         return titleError(error,size,"UDPFS needs a configured PS2 IP address.");
     if(target->discs && target->discs->error[0])return titleError(error,size,target->discs->error);
-    if(codeValidation<0 || hdtvFix<0 || startDisc<0) {
-        ArgumentList saved={0};int result=getTitleLaunchArguments(&saved,target);
-        Argument *option=getArgument(&saved,"luna_ps1_code_validation");
-        if(codeValidation<0)codeValidation=option && !option->isDisabled;
-        option=getArgument(&saved,"luna_ps1_hdtv_fix");
-        if(hdtvFix<0)hdtvFix=option && !option->isDisabled;
-        option=getArgument(&saved,"luna_ps1_start_disc");
-        if(startDisc<0) {
-            startDisc=0;
-            if(option && !option->isDisabled && option->value) {
-                if(strlen(option->value)!=1 || option->value[0]<'1' || option->value[0]>'4')result=-1;
-                else startDisc=option->value[0]-'1';
-            }
-        }
-        // freeArgumentList owns the list itself, so release stack-list entries here.
-        while(saved.first) {
-            Argument *next=saved.first->next;
-            free(saved.first->arg);free(saved.first->value);free(saved.first);saved.first=next;
-        }
-        if(result)return titleError(error,size,"Could not read PS1 compatibility settings.");
-    }
     char selectedPath[264];
     if(target->discs) {
         if((unsigned)startDisc>=target->discs->count)return titleError(error,size,"The starting disc is unavailable. Choose it again.");
@@ -138,11 +117,6 @@ int lunaPsxPrepareTitleCards(Target *target,const LunaPsxVmcSettings *selection,
     const char *path=target->discs?selectedPath:target->fullPath;
     LunaPsxVmcSettings settings;const char *reason=lunaPsxVmcLoad(target,&settings,progress);
     if(reason)return titleError(error,size,reason);
-    if(selection) {
-        if(strcmp(selection->gamePath,settings.gamePath) || strcmp(selection->gameRoot,settings.gameRoot))
-            return titleError(error,size,"The selected game changed. Reopen its memory card settings.");
-        settings=*selection;
-    }
     if(settings.slot1Source==LUNA_PS1_SLOT1_DEFAULT && !lunaPsxHardwareCardRestriction(target)) {
         reason=storageConfigProblem();
         if(reason)return titleError(error,size,reason);

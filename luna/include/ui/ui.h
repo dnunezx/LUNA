@@ -15,11 +15,6 @@ void uiGameLaunchError(const char *error);
 // Returns 0 after a recoverable preflight error, -1 if execution returned.
 int uiLaunchTitleWithCheats(Target *target, ArgumentList *arguments,
                            const LunaCheatSettings *cheats);
-#ifdef LUNA_ENABLE_PSXCORE
-struct LunaPsxVmcSettings;
-int uiLaunchPs1Cards(Target *target, const struct LunaPsxVmcSettings *selection,
-                     ArgumentList *arguments);
-#endif
 
 // Initializes and starts UI splash thread
 int startSplashScreen();

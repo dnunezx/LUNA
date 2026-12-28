@@ -80,6 +80,9 @@ int savePS2LogoEnabled(Target *target, int enabled);
 int loadGameCoreOpl(Target *target);
 int saveGameCoreOpl(Target *target, int enabled);
 
+// Release entries without freeing the list itself.
+void clearArguments(ArgumentList *list);
+
 // Completely frees ArgumentList. Passed pointer will not be valid after this function executes
 void freeArgumentList(ArgumentList *result);
 

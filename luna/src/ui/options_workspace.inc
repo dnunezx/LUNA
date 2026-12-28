@@ -19,7 +19,7 @@ static int owRowCount(const OptionsMenuState *s, GameSection section) {
     return section == GAME_MEMORY_CARDS ? 5 : section == GAME_DISCS ? 2 : 1;
   }
   if (section == GAME_CHEATS) return 3 + s->cheatFile.entryCount;
-  if (section == GAME_MEMORY_CARDS) return gameVMCEnabled(s->titleArguments) ? 4 : 3;
+  if (section == GAME_MEMORY_CARDS) return s->gameOptions.vmcEnabled ? 4 : 3;
   return gameSectionRowCount(s,section);
 }
 static const OptionsWorkspaceRow *owDescribeRow(OptionsMenuState *s, int row) {
@@ -114,7 +114,7 @@ static void owSummary(OptionsMenuState *s, GameSection section, char *out, size_
 #else
         "Shared cards"
 #endif
-        : gameVMCEnabled(s->titleArguments) ? "Enabled" : "Physical cards"));
+        : s->gameOptions.vmcEnabled ? "Enabled" : "Physical cards"));
   } else if (section==GAME_COMPATIBILITY) {
     int enabled=0;
     if (s->target->platform==TARGET_PS1) enabled=s->gameOptions.ps1CodeValidation!=0;

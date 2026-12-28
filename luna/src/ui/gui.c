@@ -74,14 +74,6 @@ void uiSplashThread();
 
 GSGLOBAL *gsGlobal;
 char lineBuffer[255];
-static int libraryBackground = LIBRARY_BACKGROUND_STARS;
-static int orbsThemeSetting = ORBS_THEME_LUNA;
-static int orbsAppearanceSetting = ORBS_APPEARANCE_LUNA;
-static int orbsColorSetting = ORBS_COLOR_ORIGINAL;
-static int tailsColorSetting = ORBS_COLOR_ORIGINAL;
-static uint32_t enabledOrbShapes = ORBS_SHAPES_ALL_MASK;
-static int glassColorSetting = GLASS_COLOR_ORIGINAL;
-static int fontSetting = UI_FONT_DEJAVU;
 static uint32_t splashVisibleStartMs;
 static uint32_t libraryReturnFadeStartMs;
 static TargetFilter libraryPlatformFilter = TARGET_ALL;
@@ -457,9 +449,6 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
   int classicEntryListSlideActive = 0;
   uint32_t classicEntryListSlideStartMs = 0;
   uint32_t classicEntryListSlideDurationMs = CLASSIC_LIST_ENTRY_SLIDE_MS;
-  int classicArtOverlap = 0;
-  int ambientEnabled = 0;
-  uint32_t enabledViews = UI_VIEW_DEFAULT_MASK;
   LunaNavRepeatState classicRepeat = {0};
   LunaScrollFast scrollFast = {0};
   int entryView = -1;
@@ -483,7 +472,9 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
     libraryPlatformFilterLoaded = 1;
   }
 #endif
-  enabledViews = loadEnabledLibraryViews(curTarget);
+  LunaAppearance appearance;
+  loadAppearance(curTarget, &appearance);
+  uint32_t enabledViews = appearance.enabledViews;
   if (!(enabledViews & (1U << view)))
     view = lunaNavNextView(view, enabledViews);
   setCollectionArtForeground(lunaNavIsCollection(view));
@@ -495,42 +486,25 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
     resetAmbientOrbsOrbit(uiNowMs());
   if (view == UI_VIEW_3D)
     resetCaseGrid();
-  libraryBackground = loadLibraryBackground(curTarget);
-  LunaAppearance libraryAppearance;
-  loadAppearance(curTarget,&libraryAppearance);
-  uiMenuAccentSet((LunaMenuAccent)libraryAppearance.menuAccent);
-  uiCubeMenuSetAppearance(&libraryAppearance.menuCubes);
-  lunaAnimationApply(&libraryAppearance.animations,uiNowMs());
-  lunaSpaceSetSpeed(libraryAppearance.spaceSpeed);
-  lunaSpaceSetDepth(libraryAppearance.spaceDepth);
-  setNeoAppearance(libraryAppearance.neoSpeed,libraryAppearance.neoDensity,libraryAppearance.neoColor);
-  if (setLibraryBackground((LibraryBackground)libraryBackground))
-    libraryBackground = LIBRARY_BACKGROUND_STARS;
-  orbsThemeSetting = loadAmbientOrbsTheme(curTarget);
-  setAmbientOrbsTheme((AmbientOrbsTheme)orbsThemeSetting, uiNowMs());
-  enabledOrbShapes = loadEnabledOrbShapes(curTarget);
-  setAmbientOrbsShapes(enabledOrbShapes, uiNowMs());
-  orbsAppearanceSetting = loadAmbientOrbsAppearance(curTarget);
-  if (setAmbientOrbsAppearance((AmbientOrbsAppearance)orbsAppearanceSetting))
-    orbsAppearanceSetting = ORBS_APPEARANCE_LUNA;
-  orbsColorSetting = loadAmbientOrbsColor(curTarget, ORBS_COLOR_PART_ORBS);
-  tailsColorSetting = loadAmbientOrbsColor(curTarget, ORBS_COLOR_PART_TAILS);
-  setAmbientOrbsColor(ORBS_COLOR_PART_ORBS,
-                      (AmbientOrbsColor)orbsColorSetting);
-  setAmbientOrbsColor(ORBS_COLOR_PART_TAILS,
-                      (AmbientOrbsColor)tailsColorSetting);
-  glassColorSetting = loadGlassColorPreset(curTarget);
-  setGlassColorPreset((GlassColorPreset)glassColorSetting);
-  fontSetting = loadUIFont(curTarget);
-  setPs1CaseStyle(loadPs1CaseStyle(curTarget));
-  if (setUIFont((UIFont)fontSetting))
-    fontSetting = UI_FONT_DEJAVU;
-  ambientEnabled = loadAmbientSoundEnabled(curTarget);
-  ambientSetEnabled(ambientEnabled);
-  classicArtOverlap = loadClassicArtOverlap(curTarget);
-  setClassicArtOverlap(classicArtOverlap);
-  setCollectionGameList(loadCollectionGameList(curTarget));
-  setCollectionCoverEcho(libraryAppearance.collectionCoverEcho);
+  uiMenuAccentSet((LunaMenuAccent)appearance.menuAccent);
+  uiCubeMenuSetAppearance(&appearance.menuCubes);
+  lunaAnimationApply(&appearance.animations, uiNowMs());
+  lunaSpaceSetSpeed(appearance.spaceSpeed);
+  lunaSpaceSetDepth(appearance.spaceDepth);
+  setNeoAppearance(appearance.neoSpeed, appearance.neoDensity, appearance.neoColor);
+  (void)setLibraryBackground((LibraryBackground)appearance.background);
+  setAmbientOrbsTheme((AmbientOrbsTheme)appearance.orbsTheme, uiNowMs());
+  setAmbientOrbsShapes(appearance.orbShapes, uiNowMs());
+  (void)setAmbientOrbsAppearance((AmbientOrbsAppearance)appearance.orbsAppearance);
+  setAmbientOrbsColor(ORBS_COLOR_PART_ORBS, (AmbientOrbsColor)appearance.orbsColor);
+  setAmbientOrbsColor(ORBS_COLOR_PART_TAILS, (AmbientOrbsColor)appearance.tailsColor);
+  setGlassColorPreset((GlassColorPreset)appearance.glassColor);
+  setPs1CaseStyle((Ps1CaseStyle)appearance.ps1CaseStyle);
+  (void)setUIFont((UIFont)appearance.font);
+  ambientSetEnabled(appearance.ambientSound);
+  setClassicArtOverlap(appearance.classicOverlap);
+  setCollectionGameList(appearance.collectionGameList);
+  setCollectionCoverEcho(appearance.collectionCoverEcho);
 
   allFavoriteFlags = malloc((size_t)allTitles->total * sizeof(*allFavoriteFlags));
   if (!allFavoriteFlags) {
@@ -1540,7 +1514,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
           quickMenuMessage = NULL;
         if (quickMenuMessage) quickMenuMessageUntil = uiNowMs() + 2500;
         if (favoritesOnly) {
-          filterTargetView(titles, allTitles, libraryPlatformFilter, allFavoriteFlags);
+          setFavoriteTarget(titles, originalTarget, 0);
           if (selectedTitleIdx >= titles->total)
             selectedTitleIdx = titles->total > 0 ? titles->total - 1 : 0;
           curTarget = titles->total > 0 ? getTargetByIdx(titles, selectedTitleIdx) : originalTarget;
@@ -1639,18 +1613,10 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
       }
       if (menuResult)
         break;
-      // Appearance belongs to the Start menu; refresh the library's local
-      // copies after it returns without changing the selected game or view.
-      LunaAppearance appearance;
-      loadAppearance(curTarget,&appearance);
+      loadAppearance(curTarget, &appearance);
       uiMenuAccentSet((LunaMenuAccent)appearance.menuAccent);
       uiCubeMenuSetAppearance(&appearance.menuCubes);
-      classicArtOverlap=appearance.classicOverlap;
-      libraryBackground=appearance.background;glassColorSetting=appearance.glassColor;
-      fontSetting=appearance.font;ambientEnabled=appearance.ambientSound;
-      orbsThemeSetting=appearance.orbsTheme;orbsAppearanceSetting=appearance.orbsAppearance;
-      orbsColorSetting=appearance.orbsColor;tailsColorSetting=appearance.tailsColor;
-      enabledOrbShapes=appearance.orbShapes;enabledViews=appearance.enabledViews;
+      enabledViews = appearance.enabledViews;
       if (!(enabledViews & (1U << view))) forceViewSwitch=1;
       libraryReturnFadeStartMs=uiNowMs();
       // Prevent the menu selection press from acting on a library title.
@@ -1814,21 +1780,17 @@ static void drawPsxDiscSwapMessage(const Target *target,int startDisc) {
   gsKit_set_test(gsGlobal,GS_ZTEST_ON);
   gsKit_queue_exec(gsGlobal);gsKit_finish();gsKit_sync_flip(gsGlobal);
 }
-int uiLaunchPs1Cards(Target *target, const struct LunaPsxVmcSettings *selection,
-                     ArgumentList *arguments) {
+static int uiLaunchPs1Cards(Target *target, ArgumentList *arguments) {
   char error[192];int createCards=0;
   ArgumentList saved={0};
-  if(!arguments) {
-    int result=getTitleLaunchArguments(&saved,target);
-    if(result) {
-      while(saved.first){Argument *next=saved.first->next;free(saved.first->arg);free(saved.first->value);free(saved.first);saved.first=next;}
-      for(;;){drawPsxLaunchMessage(lunaText("Could not read PS1 game settings."),lunaText("Press Triangle to return"),0);if(readInput()&PAD_TRIANGLE)return 0;}
-    }
-    arguments=&saved;
+  if(!arguments && getTitleLaunchArguments(&saved,target)) {
+    clearArguments(&saved);
+    for(;;){drawPsxLaunchMessage(lunaText("Could not read PS1 game settings."),lunaText("Press Triangle to return"),0);if(readInput()&PAD_TRIANGLE)return 0;}
   }
-  LunaGameOptions options;lunaGameOptionsRead(&options,arguments);
-  int codeValidation=options.ps1CodeValidation,startDisc=options.ps1StartDisc;
-  while(saved.first){Argument *next=saved.first->next;free(saved.first->arg);free(saved.first->value);free(saved.first);saved.first=next;}
+  LunaGameOptions options;
+  lunaGameOptionsRead(&options,arguments?arguments:&saved);
+  clearArguments(&saved);
+  int startDisc=options.ps1StartDisc;
   if(target->discs && !target->discs->error[0] && startDisc>=0 && (unsigned)startDisc<target->discs->count) {
     for(;;) {
       drawPsxDiscSwapMessage(target,startDisc);
@@ -1837,7 +1799,8 @@ int uiLaunchPs1Cards(Target *target, const struct LunaPsxVmcSettings *selection,
   }
   for(;;) {
     if(psxPrepareProgress(0,0))return 0;
-    int result=lunaPsxPrepareTitleCards(target,selection,createCards,codeValidation,options.ps1HdtvFix,startDisc<0?4:startDisc,error,sizeof(error),psxPrepareProgress);
+    int result=lunaPsxPrepareTitleCards(target,createCards,options.ps1CodeValidation,
+        options.ps1HdtvFix,startDisc,error,sizeof(error),psxPrepareProgress);
     if(!result)lunaPsxExecute();
     for(;;) {
       drawPsxLaunchMessage(error,result==1?NULL:lunaText("Press Triangle to return"),0);
@@ -1875,7 +1838,7 @@ void uiGameLaunchError(const char *error) {
 int uiLaunchTitleWithCheats(Target *target, ArgumentList *arguments,
                            const LunaCheatSettings *cheats) {
 #ifdef LUNA_ENABLE_PSXCORE
-  if(target && target->platform==TARGET_PS1)return uiLaunchPs1Cards(target,NULL,arguments);
+  if(target && target->platform==TARGET_PS1)return uiLaunchPs1Cards(target,arguments);
 #endif
   int ownedArguments = arguments == NULL;
   if (ownedArguments) arguments = loadLaunchArgumentLists(target);

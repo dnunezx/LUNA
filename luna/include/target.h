@@ -48,6 +48,20 @@ typedef struct {
   int borrowed; // Filtered views borrow targets and must never free or relink them.
 } TargetList;
 
+// Metadata keys are relative to the metadata device, including stable PS1 set IDs.
+#define TARGET_SET_PATH_BYTES 64
+typedef struct {
+  const char *path;
+  Target *target;
+} TargetKey;
+
+struct DeviceMapEntry *targetMetadataDevice(const Target *target);
+const char *targetMetadataKey(const Target *target, char setPath[TARGET_SET_PATH_BYTES]);
+// Returns a count or negative error. Free the array once, never the borrowed paths.
+int buildTargetLookup(const TargetList *titles, TargetKey **entries);
+int findTargetMatches(const TargetKey *entries, int count, const struct DeviceMapEntry *device,
+                      const char *path, const TargetKey **matches);
+
 // Completely frees TargetList. Passed pointer will not be valid after this function executes
 void freeTargetList(TargetList *result);
 

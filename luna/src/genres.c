@@ -22,19 +22,7 @@ typedef struct Record {
   char name[LUNA_GENRE_NAME_BYTES];
   char key[];
 } Record;
-typedef struct { Target *target; char *key; } Lookup;
 
-static struct DeviceMapEntry *genreDevice(const Target *target) {
-  return target->device->metadev ? target->device->metadev : target->device;
-}
-static const char *genreKey(const Target *target, char key[64]) {
-  if (target->discs && target->discs->key[0]) {
-    snprintf(key,64,"/@PS1SET/%s",target->discs->key);
-    return key;
-  }
-  int offset=getRelativePathIdx(target->fullPath);
-  return target->fullPath+(offset<0 ? 0 : offset);
-}
 static uint32_t checksum(uint32_t hash,const char *data,size_t bytes) {
   while(bytes--) hash=(hash^(unsigned char)*data++)*16777619U;
   return hash;
@@ -125,51 +113,38 @@ const char *lunaGenreName(int genre) {
 void lunaGenresClose(void) {
   free(masks);free(readable);masks=NULL;readable=NULL;library=NULL;
 }
-static int compareLookup(const void *left,const void *right) {
-  const Lookup *a=left,*b=right;
-  uintptr_t ad=(uintptr_t)genreDevice(a->target),bd=(uintptr_t)genreDevice(b->target);
-  if(ad!=bd)return ad<bd?-1:1;
-  return strcmp(a->key,b->key);
-}
 int lunaGenresLoad(TargetList *titles) {
   lunaGenresClose();
   if(!titles || titles->total<0)return -EINVAL;
   library=titles;
   masks=calloc(titles->total ? titles->total : 1,sizeof(*masks));
   readable=calloc(titles->total ? titles->total : 1,1);
-  Lookup *lookup=calloc(titles->total ? titles->total : 1,sizeof(*lookup));
-  if(!masks || !readable || !lookup) {
-    free(lookup);free(masks);free(readable);masks=NULL;readable=NULL;return -ENOMEM;
-  }
-  int count=0,result=0;
-  for(Target *t=titles->first;t;t=t->next) {
-    if(count>=titles->total) { result=-EINVAL;break; }
-    char key[64]; lookup[count].target=t;lookup[count].key=strdup(genreKey(t,key));
-    if(!lookup[count].key) { result=-ENOMEM;break; }count++;
-  }
-  if(result) {free(masks);free(readable);masks=NULL;readable=NULL;goto done;}
-  qsort(lookup,count,sizeof(*lookup),compareLookup);
+  if(!masks || !readable) { lunaGenresClose();return -ENOMEM; }
+  TargetKey *lookup;
+  int count=buildTargetLookup(titles,&lookup);
+  if(count<0) { lunaGenresClose();return count; }
+  int result=0;
   for(int first=0;first<count;) {
-    struct DeviceMapEntry *device=genreDevice(lookup[first].target);
+    struct DeviceMapEntry *device=targetMetadataDevice(lookup[first].target);
     int last=first+1;
-    while(last<count && genreDevice(lookup[last].target)==device)last++;
+    while(last<count && targetMetadataDevice(lookup[last].target)==device)last++;
     Record *records=NULL;
     int error=loadRecords(device,&records);
     if(error) { if(!result)result=error;first=last;continue; }
     for(Record *r=records;r;r=r->next) {
       int genre=findGenre(r->name);
       if(genre<0)continue; // Unsupported saved names never add browser categories.
-      int lo=first,hi=last;
-      while(lo<hi) { int mid=lo+(hi-lo)/2;if(strcmp(lookup[mid].key,r->key)<0)lo=mid+1;else hi=mid; }
-      for(;lo<last && !strcmp(lookup[lo].key,r->key);lo++)
-        if(lookup[lo].target->idx<(unsigned)titles->total)masks[lookup[lo].target->idx]|=1U<<genre;
+      const TargetKey *matches;
+      int found=findTargetMatches(lookup+first,last-first,device,r->key,&matches);
+      for(int i=0;i<found;i++) {
+        unsigned idx=matches[i].target->idx;
+        if(idx<(unsigned)titles->total)masks[idx]|=1U<<genre;
+      }
     }
     if(!error)for(int i=first;i<last;i++)
       if(lookup[i].target->idx<(unsigned)titles->total)readable[lookup[i].target->idx]=1;
     freeRecords(records);first=last;
   }
-done:
-  for(int i=0;i<count;i++)free(lookup[i].key);
   free(lookup);return result;
 }
 uint32_t lunaGenreMask(const Target *target) {
@@ -184,12 +159,12 @@ int lunaGenreSet(Target *target,uint32_t mask) {
   if(!masks || !library || !target || target->idx>=(unsigned)library->total)return -EINVAL;
   if(!readable || !readable[target->idx])return -EIO;
   if(mask>>LUNA_GENRE_DEFAULTS)return -EINVAL;
-  struct DeviceMapEntry *device=genreDevice(target);
+  struct DeviceMapEntry *device=targetMetadataDevice(target);
   Record *records=NULL;
   int result=loadRecords(device,&records);
   if(result)return result; // Never overwrite an unreadable genre database.
-  char directory[PATH_MAX],primary[PATH_MAX],staged[PATH_MAX],keyBuffer[64];
-  const char *key=genreKey(target,keyBuffer);
+  char directory[PATH_MAX],primary[PATH_MAX],staged[PATH_MAX],keyBuffer[TARGET_SET_PATH_BYTES];
+  const char *key=targetMetadataKey(target,keyBuffer);
   if(strpbrk(key,"\t\r\n") || strlen(key)>PATH_MAX || paths(device,primary,staged) ||
       buildConfigFilePath(directory,sizeof(directory),device->mountpoint,NULL)) {
     freeRecords(records);return -EINVAL;
@@ -224,8 +199,8 @@ int lunaGenreSet(Target *target,uint32_t mask) {
   if(result)return result;
   result=commitConfigFile(staged,primary);
   if(!result)for(Target *t=library->first;t;t=t->next) {
-    char other[64];
-    if(genreDevice(t)==device && !strcmp(genreKey(t,other),key))masks[t->idx]=mask;
+    char other[TARGET_SET_PATH_BYTES];
+    if(targetMetadataDevice(t)==device && !strcmp(targetMetadataKey(t,other),key))masks[t->idx]=mask;
   }
   return result;
 }

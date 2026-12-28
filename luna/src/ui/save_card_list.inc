@@ -12,8 +12,7 @@ typedef struct {
 
 typedef struct {
   VmcItem items[BROWSER_MAX_ENTRIES];
-  int visible[BROWSER_MAX_ENTRIES];
-  int total,count,truncated;
+  int total,first,count,truncated;
 } VmcCatalog;
 
 typedef struct {
@@ -24,14 +23,18 @@ typedef struct {
 
 static VmcItem *vmcCatalogAt(VmcCatalog *catalog,int index) {
   if(!catalog || index<0 || index>=catalog->count)return NULL;
-  return &catalog->items[catalog->visible[index]];
+  return &catalog->items[catalog->first+index];
 }
 
 static void vmcCatalogFilter(VmcCatalog *catalog,int platform) {
-  catalog->count=0;
-  for(int i=0;i<catalog->total;i++)
-    if(!platform || catalog->items[i].card.platform==platform)
-      catalog->visible[catalog->count++]=i;
+  // vmcItemOrder groups each platform into one contiguous range.
+  int first=0,end=catalog->total;
+  if(platform) {
+    while(first<end && catalog->items[first].card.platform!=platform)first++;
+    while(end>first && catalog->items[end-1].card.platform!=platform)end--;
+  }
+  catalog->first=first;
+  catalog->count=end-first;
 }
 
 static const char *vmcCatalogStats(VmcItem *item) {
@@ -210,6 +213,5 @@ static VmcCatalog *vmcCatalogOpen(const SaveCard *from) {
     catalog->total=kept;
   }
   qsort(catalog->items,catalog->total,sizeof(*catalog->items),vmcItemOrder);
-  vmcCatalogFilter(catalog,0);
   return catalog;
 }

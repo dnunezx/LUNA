@@ -336,11 +336,14 @@ static void drawFileManagerWrapped(const char *text, int left, int top,
 typedef struct {
   int (*row)(int, char *, size_t, char *, size_t, void *);
   void *context;
+  int index;
   char name[PATH_MAX + 3], detail[96];
 } BrowserPageRows;
 
 static const char *browserPageLabel(void *context,int index) {
   BrowserPageRows *rows=context;
+  if(rows->index==index)return rows->name;
+  rows->index=index;
   rows->name[0]=rows->detail[0]=0;
   if(!rows->row(index,rows->name,sizeof(rows->name),rows->detail,sizeof(rows->detail),rows->context))
     rows->name[0]=rows->detail[0]=0;
@@ -379,7 +382,7 @@ static void drawBrowserFrameSelected(const char *heading, const char *path,
     selector->pageFocus=(LunaCubePageFocus){.selected=-1};
   selector->selected=selected;
   selector->pageFocus.repeated=selector->repeated;
-  BrowserPageRows rows={.row=row,.context=context};
+  BrowserPageRows rows={.row=row,.context=context,.index=-1};
   if(browserPageSection) {
     LunaCubePage page={.title=heading,.subtitle=path,.sectionTitle=browserPageSection,
         .count=count,.label=browserPageLabel,.value=browserPageValue,
@@ -1652,46 +1655,49 @@ static void showCopyProgress(CopyProgress *progress, const char *name,
                        percent);
 }
 
-static int measureTree(const char *source, int depth, CopyProgress *progress) {
+// Each directory owns one set of child paths. Measurement needs only the source.
+static int walkTransferDirectory(const char *source, const char *destination, int depth,
+                                 CopyProgress *progress,
+                                 int (*visit)(const char *, const char *, int, CopyProgress *)) {
+  DIR *directory = opendir(source);
+  if (!directory)
+    return -1;
+  char *paths = NULL;
+  int result = 0;
+  while (!result) {
+    errno = 0;
+    struct dirent *item = readdir(directory);
+    if (!item) {
+      if (errno) result = -1;
+      break;
+    }
+    if (!strcmp(item->d_name, ".") || !strcmp(item->d_name, ".."))
+      continue;
+    if (!paths) paths = malloc((destination ? 2 : 1) * (PATH_MAX + 1));
+    if (!paths || !joinPath(paths, PATH_MAX + 1, source, item->d_name)) {
+      result = -1;
+      break;
+    }
+    char *child = destination ? paths + PATH_MAX + 1 : NULL;
+    if (child && !joinPath(child, PATH_MAX + 1, destination, item->d_name)) {
+      result = -1;
+      break;
+    }
+    result = visit(paths, child, depth + 1, progress);
+  }
+  free(paths);
+  if (closedir(directory) < 0) result = -1;
+  return result;
+}
+
+static int measureTree(const char *source, const char *destination, int depth,
+                       CopyProgress *progress) {
   struct stat info;
   if (depth > COPY_MAX_DEPTH || stat(source, &info) != 0 ||
       copyCancelled(progress))
     return -1;
-  if (S_ISDIR(info.st_mode)) {
-    DIR *directory = opendir(source);
-    if (directory == NULL)
-      return -1;
-    struct dirent *item;
-    while (1) {
-      errno = 0;
-      item = readdir(directory);
-      if (!item) {
-        int failed = errno != 0;
-        if (closedir(directory) < 0) failed = 1;
-        return failed ? -1 : 0;
-      }
-      char *child;
-      int result;
-      if (!strcmp(item->d_name, ".") || !strcmp(item->d_name, ".."))
-        continue;
-      child = malloc(PATH_MAX + 1);
-      if (child == NULL) {
-        closedir(directory);
-        return -1;
-      }
-      if (!joinPath(child, PATH_MAX + 1, source, item->d_name)) {
-        free(child);
-        closedir(directory);
-        return -1;
-      }
-      result = measureTree(child, depth + 1, progress);
-      free(child);
-      if (result != 0) {
-        closedir(directory);
-        return -1;
-      }
-    }
-  }
+  if (S_ISDIR(info.st_mode))
+    return walkTransferDirectory(source, destination, depth, progress, measureTree);
   if (!S_ISREG(info.st_mode))
     return -1;
   progress->totalFiles++;
@@ -1718,44 +1724,9 @@ static int copyTree(const char *source, const char *destination, int depth,
       copyCancelled(progress))
     return -1;
   if (S_ISDIR(info.st_mode)) {
-    DIR *directory;
-    struct dirent *item;
     if (mkdir(destination, 0777) != 0)
       return -1;
-    directory = opendir(source);
-    if (directory == NULL)
-      return -1;
-    while (1) {
-      errno = 0;
-      item = readdir(directory);
-      if (!item) {
-        int failed = errno != 0;
-        if (closedir(directory) < 0) failed = 1;
-        return failed ? -1 : 0;
-      }
-      char *paths;
-      int result;
-      if (!strcmp(item->d_name, ".") || !strcmp(item->d_name, ".."))
-        continue;
-      paths = malloc(2 * (PATH_MAX + 1));
-      if (paths == NULL) {
-        closedir(directory);
-        return -1;
-      }
-      if (!joinPath(paths, PATH_MAX + 1, source, item->d_name) ||
-          !joinPath(paths + PATH_MAX + 1, PATH_MAX + 1, destination,
-                    item->d_name)) {
-        free(paths);
-        closedir(directory);
-        return -1;
-      }
-      result = copyTree(paths, paths + PATH_MAX + 1, depth + 1, progress);
-      free(paths);
-      if (result != 0) {
-        closedir(directory);
-        return -1;
-      }
-    }
+    return walkTransferDirectory(source, destination, depth, progress, copyTree);
   }
   if (!S_ISREG(info.st_mode))
     return -1;
@@ -1815,35 +1786,7 @@ static int verifyTree(const char *source, const char *destination, int depth,
   if (S_ISDIR(sourceInfo.st_mode)) {
     if (!S_ISDIR(destinationInfo.st_mode))
       return -1;
-    DIR *directory = opendir(source);
-    if (directory == NULL)
-      return -1;
-    struct dirent *item;
-    int result = 0;
-    while (1) {
-      errno = 0;
-      item = readdir(directory);
-      if (!item) {
-        if (errno) result = -1;
-        break;
-      }
-      char *paths;
-      if (!strcmp(item->d_name, ".") || !strcmp(item->d_name, ".."))
-        continue;
-      paths = malloc(2 * (PATH_MAX + 1));
-      if (paths == NULL ||
-          !joinPath(paths, PATH_MAX + 1, source, item->d_name) ||
-          !joinPath(paths + PATH_MAX + 1, PATH_MAX + 1, destination,
-                    item->d_name) ||
-          verifyTree(paths, paths + PATH_MAX + 1, depth + 1, progress) != 0) {
-        result = -1;
-        free(paths);
-        break;
-      }
-      free(paths);
-    }
-    if (closedir(directory) < 0) result = -1;
-    return result;
+    return walkTransferDirectory(source, destination, depth, progress, verifyTree);
   }
   if (!S_ISREG(sourceInfo.st_mode) || !S_ISREG(destinationInfo.st_mode) ||
       sourceInfo.st_size != destinationInfo.st_size)
@@ -2119,7 +2062,7 @@ static void runCopyQueue(const BrowserRoot *roots, int rootCount,
                        -1);
   for (int index = 0; index < queue->count; index++) {
     uint64_t before = progress.scannedBytes;
-    if (measureTree(queue->items[index].path, 0, &progress) != 0) {
+    if (measureTree(queue->items[index].path, NULL, 0, &progress) != 0) {
       snprintf(status, statusSize, progress.cancelled ?
                lunaText("Measurement cancelled. Queue kept.") :
                lunaText("Cannot read a queued item. Queue kept."));

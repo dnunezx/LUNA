@@ -103,6 +103,7 @@ void lunaGameOptionsRead(LunaGameOptions *options, ArgumentList *arguments) {
     Argument *card = getArgument(arguments, name);
     const char *label = lunaText("Physical card");
     if (card != NULL && !card->isDisabled && card->value != NULL && card->value[0]) {
+      options->vmcEnabled = 1;
       const char *slash = strrchr(card->value, '/');
       const char *backslash = strrchr(card->value, '\\');
       if (backslash != NULL && (slash == NULL || backslash > slash))

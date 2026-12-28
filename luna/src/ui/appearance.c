@@ -504,22 +504,14 @@ int saveAppearance(Target *target, const LunaAppearance *settings) {
   return 0;
 }
 
-#define GETTER(type, name, field) \
-  type name(Target *target) { LunaAppearance settings; loadAppearance(target, &settings); return (type)settings.field; }
-GETTER(LibraryBackground, loadLibraryBackground, background)
-GETTER(GlassColorPreset, loadGlassColorPreset, glassColor)
-GETTER(UIFont, loadUIFont, font)
-GETTER(int, loadAmbientSoundEnabled, ambientSound)
-GETTER(uint32_t, loadEnabledLibraryViews, enabledViews)
-GETTER(int, loadClassicArtOverlap, classicOverlap)
-GETTER(int, loadCollectionGameList, collectionGameList)
-GETTER(Ps1CaseStyle, loadPs1CaseStyle, ps1CaseStyle)
-GETTER(AmbientOrbsTheme, loadAmbientOrbsTheme, orbsTheme)
-GETTER(AmbientOrbsAppearance, loadAmbientOrbsAppearance, orbsAppearance)
-GETTER(uint32_t, loadEnabledOrbShapes, orbShapes)
-AmbientOrbsColor loadAmbientOrbsColor(Target *target, AmbientOrbsColorPart part) {
-  if (part != ORBS_COLOR_PART_ORBS && part != ORBS_COLOR_PART_TAILS) return ORBS_COLOR_ORIGINAL;
+int loadAmbientSoundEnabled(Target *target) {
   LunaAppearance settings;
   loadAppearance(target, &settings);
-  return (AmbientOrbsColor)(part == ORBS_COLOR_PART_ORBS ? settings.orbsColor : settings.tailsColor);
+  return settings.ambientSound;
+}
+
+uint32_t loadEnabledLibraryViews(Target *target) {
+  LunaAppearance settings;
+  loadAppearance(target, &settings);
+  return settings.enabledViews;
 }

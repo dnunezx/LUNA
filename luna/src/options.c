@@ -629,7 +629,7 @@ int updateTitleLaunchArguments(Target *target, ArgumentList *options) {
   return remove(backup) && !titleConfigFileMissing(backup) ? -EIO : 0;
 }
 
-static void clearArguments(ArgumentList *list) {
+void clearArguments(ArgumentList *list) {
   while (list->last) {
     Argument *arg = list->last;
     list->last = arg->prev;

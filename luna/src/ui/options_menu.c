@@ -184,17 +184,6 @@ static void presentOptionsFrame(void) {
   usleep(1000);
 }
 
-static int gameVMCEnabled(ArgumentList *arguments) {
-  const char *const names[] = {"mc0", "mc1"};
-  for (int slot = 0; slot < 2; slot++) {
-    Argument *card = getArgument(arguments, names[slot]);
-    if (card != NULL && !card->isDisabled && card->value != NULL &&
-        card->value[0] != '\0')
-      return 1;
-  }
-  return 0;
-}
-
 static int gameLaunchEnabled(const OptionsMenuState *state) {
   int enabled = 0;
   for (Argument *argument = state->titleArguments->first;
@@ -337,7 +326,7 @@ static int editGameInput(OptionsMenuState *state, int input) {
       return 0;
     }
     if (state->selectedGameRow == 3) {
-      if (gameVMCEnabled(state->titleArguments)) {
+      if (state->gameOptions.vmcEnabled) {
         if (lunaGameOptionsSetVMCPair(&state->gameOptions,state->titleArguments,"","")) {
           state->titleArgumentsChanged = 1;
           state->selectedGameRow = 0;

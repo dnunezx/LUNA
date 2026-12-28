@@ -40,6 +40,7 @@ typedef enum {
 typedef struct {
   uint8_t compat;
   uint8_t oplCompat;
+  uint8_t vmcEnabled;
   int videoMode; // 0 = default, 1..5 = forced modes, -1 = unrecognized value
   int fieldFlip; // 0 = off, 1..3 = field flipping modes
   int oplVideoMode; // 0 = off, 1..29 = pinned OPL GSM preset + 1
