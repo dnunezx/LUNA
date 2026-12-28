@@ -11,8 +11,8 @@ LUNA contains modified source from the following projects:
 | Experimental PSXCore | `https://github.com/dnunezx/PSXCore` (private) | `a0c931f8d9672a53fc0a0ff5118ed139cc0c44b2` |
 
 The base revisions above document the original upstream lineage.
-The frontend in `luna/` was imported from the
-[LUNA frontend snapshot](https://github.com/dnunezx/luna-frontend/tree/7f11600df96d82b78e1bc5ac4842d66d1ceb182c).
+LUNA [imported the frontend into this repository](https://github.com/dnunezx/LUNA/tree/8e0f40d2fd3b6755fa2fa683d15d18fdb028e184/luna)
+from source revision `7f11600df96d82b78e1bc5ac4842d66d1ceb182c`.
 Its [credits](luna/README.md#credits-and-source-attribution) and [license](luna/LICENSE)
 remain alongside the source. Each LUNA commit now includes its frontend.
 `tools/dependencies.json` pins the independent checkouts at `luna/iop/mmceman/`,
