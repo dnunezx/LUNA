@@ -18,8 +18,8 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker is 
 $buildImageId = & docker image inspect --format '{{.Id}}' $BuildImage
 if ($LASTEXITCODE -ne 0) { throw "Pull the SDK image before updating: docker pull $BuildImage" }
 $pythonCommand = if ($env:OS -eq 'Windows_NT') { 'python' } else { 'python3' }
-& $pythonCommand (Join-Path $PSScriptRoot 'fetch-dependencies.py') --root $workspacePath --components luna psxcore
-if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the pinned frontend and PSXCore dependencies.' }
+& $pythonCommand (Join-Path $PSScriptRoot 'fetch-dependencies.py') --root $workspacePath --components mmceman psxcore
+if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the pinned MMCE and PSXCore dependencies.' }
 if (Invoke-CoreGit status --porcelain) {
     throw 'PSXCore has local changes. Preserve them before updating.'
 }

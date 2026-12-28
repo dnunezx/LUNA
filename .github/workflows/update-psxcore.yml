@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/fetch-dependencies.py --components luna psxcore
+          python3 tools/fetch-dependencies.py --components mmceman psxcore
           python3 tools/fetch-dependencies.py --pin psxcore "$CORE_SHA"
 
       - name: Build hardware and emulator packages and validate runtime

@@ -1,0 +1,126 @@
+# LUNA 2026
+TODO
+build/
+build-*/
+neutrino/
+.vscode/settings.json
+*.elf
+*.o
+*.irx
+*.yaml
+*.toml
+!examples/*.yaml
+# Created by https://www.toptal.com/developers/gitignore/api/macos,windows,linux
+
+### Linux ###
+*~
+
+# temporary files which can be created if a process still has a handle open of a deleted file
+.fuse_hidden*
+
+# KDE directory preferences
+.directory
+
+# Linux trash folder which might appear on any partition or disk
+.Trash-*
+
+# .nfs files are created when an open file is removed but is still being accessed
+.nfs*
+
+### macOS ###
+# General
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Icon must end with two \r
+Icon
+
+
+# Thumbnails
+._*
+
+# Files that might appear in the root of a volume
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# Directories potentially created on remote AFP share
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+### macOS Patch ###
+# iCloud generated files
+*.icloud
+
+### Windows ###
+# Windows thumbnail cache files
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+
+# Dump file
+*.stackdump
+
+# Folder config file
+[Dd]esktop.ini
+
+# Recycle Bin used on file shares
+$RECYCLE.BIN/
+
+# Windows Installer files
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+
+# Windows shortcuts
+*.lnk
+
+# End of https://www.toptal.com/developers/gitignore/api/macos,windows,linux
+/BUILDING.md
+/FMCB.md
+/NHDDL_FIDELITY.md
+/AGENTS.md
+/EMULATION.md
+/PROJECT.md
+/NEUTRINO_FORK.md
+local/
+/notes/
+/instructions/
+/emulation/
+
+# Local tests, diagnostics, and their data stay out of the frontend.
+/docs/
+/tests/
+/test-data/
+/fixtures/
+/diagnostics/
+/captures/
+/tools/check_ee_core_budget.py
+/examples/luna-usb.yaml
+/iop/udpfs/ministack/include/udptty.h
+/iop/udpfs/ministack/src/udptty.c
+
+# Unused upstream icon sources are retained locally only.
+/res/gfx/icons/icons.h
+/res/gfx/icons/icons.psd
+*.log
+*.bin
+*.img
+*.rom
+**/bios/
+*.trace
+*.dmp
+*.bak
+*.orig
+*.rej

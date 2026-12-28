@@ -34,7 +34,7 @@ jobs:
           mkdir -p output
           {
             printf 'luna=%s\n' "$(git rev-parse HEAD)"
-            printf 'frontend=%s\n' "$(git -C luna rev-parse HEAD)"
+            printf 'mmceman=%s\n' "$(git -C luna/iop/mmceman rev-parse HEAD)"
             for component in neutrino opl psxcore; do
               printf '%s=%s\n' "$component" "$(git -C "$component" rev-parse HEAD)"
             done

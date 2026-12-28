@@ -19,7 +19,7 @@ dist/
 *.tar.gz
 
 # Pinned source dependencies are downloaded by tools/fetch-dependencies.py.
-/luna/
+/luna/iop/mmceman/
 /neutrino/
 /opl/
 /psxcore/

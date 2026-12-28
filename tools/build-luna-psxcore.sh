@@ -12,7 +12,7 @@ emulator_build="${LUNA_EMULATOR_OPTION:-ON}"
 
 python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components psxcore
 if [ "$frontend" = "$workspace/luna" ]; then
-  python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components luna
+  python3 "$workspace/tools/fetch-dependencies.py" --root "$workspace" --components mmceman
 fi
 development=OFF
 if [ "${LUNA_PSXCORE_DEVELOPMENT:-OFF}" != OFF ] || [ -n "${LUNA_PSXCORE_RUNTIME_ELF:-}" ]; then
@@ -41,8 +41,9 @@ if [ -n "$core_status" ]; then
   echo "PSXCore has source changes; build from a clean, pinned revision." >&2
   exit 1
 fi
-frontend_revision="$(git -c safe.directory="$frontend" -C "$frontend" rev-parse HEAD)"
-frontend_status="$(git -c safe.directory="$frontend" -C "$frontend" status --porcelain)"
+frontend_git() { git -c safe.directory="$workspace" -c safe.directory="$frontend" -C "$frontend" "$@"; }
+frontend_revision="$(frontend_git rev-parse HEAD)"
+frontend_status="$(frontend_git status --porcelain -- .)"
 frontend_dirty=no
 if [ -n "$frontend_status" ]; then
   frontend_dirty=yes

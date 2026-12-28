@@ -54,7 +54,11 @@ def nested(path, verify_only):
 
 
 def fetch(root, name, entry, update=False, verify_only=False):
-    path = root / name
+    path = root / ("luna/iop/mmceman" if name == "mmceman" else name)
+    if not path.resolve().is_relative_to(root):
+        raise ValueError(f"{name}: dependency path escapes the workspace")
+    if name == "mmceman" and (root / "luna/.git").exists():
+        raise ValueError("luna/ is still a separate checkout. Preserve it and use a fresh LUNA checkout.")
     revision = entry["revision"]
     if not path.exists():
         if verify_only:
@@ -69,6 +73,7 @@ def fetch(root, name, entry, update=False, verify_only=False):
             subprocess.run(["git", "clone", "--no-checkout", "--", entry["url"], str(candidate)], check=True)
             git(candidate, "fetch", "origin", revision)
             git(candidate, "checkout", "--detach", revision)
+            path.parent.mkdir(parents=True, exist_ok=True)
             candidate.rename(path)
     checkout_root(path)
     current = git(path, "rev-parse", "HEAD")

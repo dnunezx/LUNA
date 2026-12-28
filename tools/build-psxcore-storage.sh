@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build private copies. The frontend, its submodules and the installed SDK stay intact.
+# Build private copies. The frontend, MMCE and the installed SDK stay intact.
 set -eu
 core=$1
 frontend=$2

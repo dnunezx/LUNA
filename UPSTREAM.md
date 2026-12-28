@@ -11,10 +11,12 @@ LUNA contains modified source from the following projects:
 | Experimental PSXCore | `https://github.com/dnunezx/PSXCore` (private) | `a0c931f8d9672a53fc0a0ff5118ed139cc0c44b2` |
 
 The base revisions above document the original upstream lineage.
-`tools/dependencies.json` records the current source repositories and exact
-commits for the independent `luna/`, `neutrino/`, `opl/` and `psxcore/` checkouts.
-The LUNA frontend uses the `luna` branch and pins its nested MMCE dependency
-at `luna/iop/mmceman`. Neutrino uses `master` and OPL uses `opl-luna`.
+The frontend in `luna/` was imported from the
+[LUNA frontend snapshot](https://github.com/dnunezx/luna-frontend/tree/7f11600df96d82b78e1bc5ac4842d66d1ceb182c).
+Its [credits](luna/README.md#credits-and-source-attribution) and [license](luna/LICENSE)
+remain alongside the source. Each LUNA commit now includes its frontend.
+`tools/dependencies.json` pins the independent checkouts at `luna/iop/mmceman/`,
+`neutrino/`, `opl/` and `psxcore/`. Neutrino uses `master` and OPL uses `opl-luna`.
 PSXCore's license and third-party notices remain in its own checkout.
 User-supplied POPS firmware is not distributed with LUNA.
 PSXCore is reference-only and must never be edited in this workspace. LUNA passes its existing CLI arguments to the

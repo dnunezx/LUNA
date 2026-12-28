@@ -1,8 +1,7 @@
 {
-  "luna": {
-    "url": "https://github.com/dnunezx/luna-frontend.git",
-    "revision": "7f11600df96d82b78e1bc5ac4842d66d1ceb182c",
-    "recursive": true
+  "mmceman": {
+    "url": "https://github.com/ps2-mmce/mmceman.git",
+    "revision": "0e78d1b35c71d1ee43b880c433586d830249b6f0"
   },
   "neutrino": {
     "url": "https://github.com/dnunezx/neutrino-luna.git",
