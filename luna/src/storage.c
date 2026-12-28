@@ -24,7 +24,7 @@ static int configError;
 static ModeType requiredModes;
 static StorageSettings pending;
 static ModeType pendingScan;
-static int requestPending;
+static RescanPolicy pendingRescan;
 static char selectedPath[PATH_MAX + 1];
 static ModeType selectedMode;
 static int selectedDevice, selectedView, restoreSelection;
@@ -327,13 +327,21 @@ int storageNeedsRestart(const StorageSettings *settings) {
          strcmp(settings->ip, STORAGE_SETTINGS.ip);
 }
 
-int storageRequest(const StorageSettings *settings, ModeType scan) {
+static int requestScan(const StorageSettings *settings, ModeType scan, RescanPolicy rescan) {
   if (!storageValidSettings(settings) || storageRequiredConflict(settings)) return -EINVAL;
   pending = *settings;
   pendingScan = scan & settings->enabled;
   pendingScan |= settings->enabled & ~STORAGE_SETTINGS.enabled;
-  requestPending = 1;
+  pendingRescan = rescan;
   return 0;
+}
+
+int storageRequest(const StorageSettings *settings, ModeType scan) {
+  return requestScan(settings, scan, RESCAN_VCD_IDS);
+}
+
+int storageRequestRescan(const StorageSettings *settings, ModeType scan) {
+  return requestScan(settings, scan, RESCAN_ALL_IDS);
 }
 
 static struct DeviceMapEntry *matchDevice(struct DeviceMapEntry *old) {
@@ -467,19 +475,22 @@ static int hasScannedTarget(const TargetList *list, const ScanIndex *index, cons
 typedef enum { SCAN_LIBRARY, SCAN_FAVORITE, SCAN_REPLAY } ScanPurpose;
 
 static TargetList *scanTitles(TargetList *previous, ScanPurpose purpose) {
+  // Consume the request once, even if allocating the new list fails.
+  RescanPolicy request = pendingRescan;
+  pendingRescan = RESCAN_NONE;
   ScanIndex index = {0};
   TargetList *next = calloc(1, sizeof(*next));
   if (!next) return NULL;
   int refreshError = -ENOMEM;
-  StorageSettings desired = requestPending ? pending : STORAGE_SETTINGS;
-  ModeType scan = requestPending ? pendingScan : desired.enabled;
-  int restart = requestPending && storageNeedsRestart(&desired);
+  StorageSettings desired = request ? pending : STORAGE_SETTINGS;
+  ModeType scan = request ? pendingScan : desired.enabled;
+  int restart = request && storageNeedsRestart(&desired);
   if (restart) scan = desired.enabled;
   ModeType wanted = desired.enabled | requiredModes | MODE_BASIC;
   // Startup already discovered drives to locate Neutrino. Reuse a successful
   // map while its drivers are unchanged, including any mounted PFS metadata.
   // Explicit rescans, missing drivers, empty maps and discovery errors retry normally.
-  int reuseInitialMap = previous == NULL && !requestPending &&
+  int reuseInitialMap = previous == NULL && !request &&
       deviceModeMap[0].mountpoint != NULL && !deviceDiscoveryFailures() &&
       (LAUNCHER_OPTIONS.mode & wanted) == wanted;
   struct DeviceMapEntry oldMap[MAX_DEVICES] = {0};
@@ -527,7 +538,7 @@ static TargetList *scanTitles(TargetList *previous, ScanPurpose purpose) {
       if (!part) goto fail;
       int result = 0;
       if (scan & mode) {
-        dev->rescan = previous != NULL || requestPending;
+        dev->rescan = request ? request : (previous ? RESCAN_VCD_IDS : RESCAN_NONE);
         dev->replay = purpose == SCAN_REPLAY;
         result = dev->scan(part, dev);
         dev->rescan = dev->replay = 0;
@@ -588,7 +599,6 @@ static TargetList *scanTitles(TargetList *previous, ScanPurpose purpose) {
     if (refreshError) goto fail;
   }
   STORAGE_SETTINGS = desired;
-  requestPending = 0;
   if (previous) freeTargetList(previous);
   if (!reuseInitialMap) freeDeviceMapEntries(oldMap);
   return next;
@@ -601,7 +611,6 @@ fail:
     if (previous) for (Target *t = previous->first; t; t = t->next)
       t->device = &deviceModeMap[t->device - oldMap];
   }
-  requestPending = 0;
   for (int s = 0; s < STORAGE_SOURCE_COUNT; s++) {
     STORAGE_STATUS[s] = previousStatus[s];
     if (desired.enabled & modes[s]) STORAGE_STATUS[s].error = refreshError;

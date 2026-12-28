@@ -10,6 +10,9 @@
 // A partial scan owns validated targets but could not inspect every item.
 #define TITLE_SCAN_PARTIAL 1
 
+// Both refreshes re-identify VCDs. Only a manual rescan also reopens PS2 ISOs.
+typedef enum { RESCAN_NONE, RESCAN_ALL_IDS, RESCAN_VCD_IDS } RescanPolicy;
+
 // Returns 0 for a complete scan, TITLE_SCAN_PARTIAL for recoverable omissions,
 // or a negative error when results cannot be used (-ENOENT means empty).
 typedef int (*titleScanFunc)(TargetList *result, struct DeviceMapEntry *device);
@@ -24,7 +27,7 @@ struct DeviceMapEntry {
   struct DeviceMapEntry *metadev; // If set, cover art and options will be loaded from metadata device instead of this device. Set during initialization
   ModeType mode;                  // Device driver
   uint8_t index;                  // BDM internal device driver number, must be used for passing paths to Neutrino
-  uint8_t rescan;                 // Explicit refresh: re-identify VCDs even if their timestamps match.
+  uint8_t rescan;                 // RESCAN_* policy for the current scan.
   uint8_t replay;                 // PS2-only ROCKET lookup, never used for a displayed library.
 };
 

@@ -41,6 +41,7 @@ int storageSave(const StorageSettings *settings);
 int storageSaveCardDefaults(const StorageSettings *settings);
 int storageNeedsRestart(const StorageSettings *settings);
 int storageRequest(const StorageSettings *settings, ModeType scan);
+int storageRequestRescan(const StorageSettings *settings, ModeType scan);
 // Call only after artwork, audio and pad workers have stopped.
 TargetList *storageRefresh(TargetList *previous);
 // Collect the same titles for a ROCKET lookup, without preparing the display

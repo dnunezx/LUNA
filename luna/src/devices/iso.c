@@ -167,7 +167,7 @@ int findISO(TargetList *result, struct DeviceMapEntry *device) {
     metadataResult = resolveVcdCatalog(&vcds, result, device);
     if (metadataResult) scanResult = metadataResult;
   }
-  if (scanResult >= 0 && result->total) {
+  if (scanResult >= 0 && (result->total || device->rescan == RESCAN_ALL_IDS)) {
     metadataResult = processTitleID(result, device, scanResult == 0);
     if (metadataResult) scanResult = metadataResult;
   }
@@ -313,15 +313,15 @@ done:
 
 // Fills in title ID for every entry in the list
 int processTitleID(TargetList *result, struct DeviceMapEntry *device, int completeScan) {
-  if (result->total == 0)
-    return 0;
+  // HDL scans this volume for PS1 metadata only. Its PS2 IDs come from partitions.
+  int rebuild = device->rescan == RESCAN_ALL_IDS && device->mode != MODE_HDL;
 
   // PS1 images and playlists do not use the ISO title cache.
   TitleIDCache *cache = NULL;
   int ps2Count = 0;
   for (Target *t = result->first; t; t = t->next)
     if (t->device == device && t->platform == TARGET_PS2) ++ps2Count;
-  if (ps2Count) {
+  if (ps2Count && !rebuild) {
     cache = malloc(sizeof(*cache));
     if (!cache) return -ENOMEM;
     int cacheResult = loadTitleIDCache(cache, device);
@@ -383,9 +383,8 @@ int processTitleID(TargetList *result, struct DeviceMapEntry *device, int comple
 
     curTarget = curTarget->next;
   }
-  // An invalid ISO must be retried, but contributes no cache entry. Only
-  // successful discoveries or removed entries change a complete cache.
-  int changed = newIds || (cache && cacheHits != cache->total);
+  // A complete manual scan also retires stale entries when no valid ISOs remain.
+  int changed = rebuild || newIds || (cache && cacheHits != cache->total);
   freeTitleCache(cache);
   if (completeScan && !scanResult && changed) {
     (void)storeTitleIDCache(result, device);
@@ -417,10 +416,6 @@ typedef struct {
 
 // Saves TargetList into title ID cache on given storage device
 int storeTitleIDCache(TargetList *list, struct DeviceMapEntry *device) {
-  if (list->total == 0) {
-    return 0;
-  }
-
   // Get total number of valid cache entries
   int total = 0;
   Target *curTitle = list->first;
@@ -430,9 +425,6 @@ int storeTitleIDCache(TargetList *list, struct DeviceMapEntry *device) {
       total++;
     }
     curTitle = curTitle->next;
-  }
-  if (total == 0) {
-    return 0;
   }
 
   // Make sure path exists
@@ -450,6 +442,13 @@ int storeTitleIDCache(TargetList *list, struct DeviceMapEntry *device) {
       buildConfigFilePath(cachePath, sizeof(cachePath), device->mountpoint, titleIDCacheFile) ||
       buildConfigFilePath(tempPath, sizeof(tempPath), device->mountpoint, titleIDCacheTempFile))
     return -ENAMETOOLONG;
+
+  if (!total) {
+    // The reader falls back to the staged cache if the primary is missing.
+    unlink(tempPath);
+    unlink(cachePath);
+    return 0;
+  }
 
   // Get path to config directory and make sure it exists
   struct stat st;

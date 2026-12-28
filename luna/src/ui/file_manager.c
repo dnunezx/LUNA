@@ -2950,7 +2950,7 @@ static int storageSubmenuInput(void *context, int input) {
       snprintf(status, sizeof(editor->status), lunaText("Enable this source and apply changes before scanning it."));
       return LUNA_CUBE_SUBMENU_STAY;
     }
-    if (!storageRequest(settings, scan)) return LUNA_CUBE_SUBMENU_DONE;
+    if (!storageRequestRescan(settings, scan)) return LUNA_CUBE_SUBMENU_DONE;
   }
   if (selected != editor->selected) editor->status[0] = 0;
   editor->selected = selected;
