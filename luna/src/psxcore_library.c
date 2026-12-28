@@ -13,79 +13,17 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static uint32_t le32(const unsigned char *p) {
-  return p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
-}
-static uint32_t be32(const unsigned char *p) {
-  return (uint32_t)p[0]<<24 | (uint32_t)p[1]<<16 | (uint32_t)p[2]<<8 | p[3];
-}
-static int sector(FILE *file, uint64_t bytes, uint32_t lba, unsigned char out[2048], int *ioError) {
-  unsigned char raw[NP_VCD_SECTOR_BYTES];
-  uint64_t offset = NP_VCD_DATA_OFFSET + (uint64_t)lba * sizeof(raw);
-  static const unsigned char sync[12] = {0,255,255,255,255,255,255,255,255,255,255,0};
-  if (offset > bytes || sizeof(raw) > bytes-offset || offset > LONG_MAX) return -1;
-  if (fseek(file, (long)offset, SEEK_SET) || fread(raw, 1, sizeof(raw), file) != sizeof(raw)) {
-    *ioError=1;
+// Use the runtime ISO reader for both formats. A failed read must preserve
+// the previous catalog entry, while a missing serial can use an artwork ID.
+typedef struct { FILE *file; int failed; } VcdReader;
+static int vcdSerialAt(void *context, uint32_t offset, void *out, unsigned bytes) {
+  VcdReader *reader=context;
+  // lunaPsxDiscInfo limits file size to INT32_MAX before serial lookup.
+  if(fseek(reader->file,(long)offset,SEEK_SET) || fread(out,1,bytes,reader->file)!=bytes) {
+    reader->failed=1;
     return -1;
   }
-  if (memcmp(raw, sync, sizeof(sync))) return -1;
-  unsigned start = raw[15] == 1 ? 16 : raw[15] == 2 ? 24 : 0;
-  if (!start || (start == 24 && ((raw[18]&0x20) || memcmp(raw+16,raw+20,4)))) return -1;
-  memcpy(out,raw+start,2048);
   return 0;
-}
-static int serialValid(const char *s) {
-  for (unsigned i=0;i<11;++i) {
-    if (i==4) { if (s[i]!='_' && s[i]!='-') return 0; }
-    else if (i==8) { if (s[i]!='.') return 0; }
-    else if (i<4) { if (s[i]<'A'||s[i]>'Z') return 0; }
-    else if (s[i]<'0'||s[i]>'9') return 0;
-  }
-  return 1;
-}
-static void bootSerial(const char *text, size_t bytes, char id[12]) {
-  for (size_t p=0;p+4<bytes;++p) {
-    if (p && text[p-1]!='\n' && text[p-1]!='\r') continue;
-    while (p<bytes && (text[p]==' '||text[p]=='\t')) ++p;
-    if (p+4>=bytes || memcmp(text+p,"BOOT",4)) continue;
-    p+=4;
-    while (p<bytes && (text[p]==' '||text[p]=='\t')) ++p;
-    if (p==bytes || text[p++]!='=') continue;
-    size_t end=p;
-    while (end<bytes && text[end]!='\n' && text[end]!='\r') ++end;
-    for (;p+11<=end;++p) if (serialValid(text+p)) {
-      // Match PSXCore's CUE and VCD serial normalization for artwork and region checks.
-      memcpy(id,text+p,11); id[4]='_'; id[11]=0; return;
-    }
-  }
-}
-static void readSerial(FILE *file, uint64_t bytes, char id[12], int *ioError) {
-  unsigned char data[2048];
-  if (sector(file,bytes,16,data,ioError) || data[0]!=1 || memcmp(data+1,"CD001",5) || data[6]!=1) return;
-  const unsigned char *r=data+156;
-  if (r[0]<34 || !(r[25]&2) || le32(r+2)!=be32(r+6) || le32(r+10)!=be32(r+14)) return;
-  uint32_t root=le32(r+2), length=le32(r+10);
-  if (!length || length>65536) return;
-  for (unsigned block=0;block<(length+2047)/2048;++block) {
-    if (root>UINT32_MAX-block || sector(file,bytes,root+block,data,ioError)) return;
-    unsigned limit=length-block*2048; if(limit>2048)limit=2048;
-    for (unsigned p=0;p<limit;) {
-      r=data+p; unsigned n=r[0]; if(!n)break;
-      if(n<34 || n>limit-p || r[32]>n-33)return;
-      if(r[32]==12 && !memcmp(r+33,"SYSTEM.CNF;1",12) && !(r[25]&2) &&
-         le32(r+2)==be32(r+6) && le32(r+10)==be32(r+14)) {
-        uint32_t extent=le32(r+2), count=le32(r+10);
-        char text[4096]; if(!count || count>sizeof(text))return;
-        for(unsigned i=0;i<(count+2047)/2048;++i) {
-          if(extent>UINT32_MAX-i || sector(file,bytes,extent+i,data,ioError))return;
-          unsigned take=count-i*2048; if(take>2048)take=2048;
-          memcpy(text+i*2048,data,take);
-        }
-        bootSerial(text,count,id); return;
-      }
-      p+=n;
-    }
-  }
 }
 
 static void artworkID(NpSha256 *hash, char id[12]) {
@@ -204,10 +142,13 @@ const char *lunaPsxDiscInfo(const char *path, char titleID[12]) {
   if(!error && (fseek(file,0,SEEK_SET) || fread(header,1,sizeof(header),file)!=sizeof(header)))error="disc-read";
   if(!error)error=np_vcd_check(header,sizeof(header),(uint64_t)bytes,NULL);
   if(!error) {
-    int ioError=0;
-    readSerial(file,(uint64_t)bytes,titleID,&ioError);
-    if(ioError)error="disc-read";
-    else if(!titleID[0]) {
+    VcdReader reader={.file=file};
+    char serial[16];
+    int dashed;
+    np_disc_serial(vcdSerialAt,&reader,(uint64_t)bytes,serial,&dashed);
+    if(reader.failed)error="disc-read";
+    else if(serial[0])memcpy(titleID,serial,12);
+    else {
       // Artwork identity only; card selection is independent of disc hashes.
       NpSha256 hash; unsigned char data[4096];
       np_sha256_init(&hash); np_sha256_update(&hash,header,sizeof(header));

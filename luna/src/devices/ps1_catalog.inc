@@ -84,13 +84,13 @@ typedef struct {
   uint32_t count;
 } VcdHeader;
 
-// VCD2 refreshes IDs cached before dashed boot serials were normalized.
+// VCD3 refreshes cached IDs after unifying VCD and CUE boot serial parsing.
 // Stream the sorted file against this scan's sorted candidates. The file
 // never supplies a target, an allocation size, or a path to open.
 static int readVcdCatalog(FILE *file, VcdCatalog *catalog) {
   VcdHeader header;
   if (fread(&header, sizeof(header), 1, file) != 1 ||
-      memcmp(header.magic, "VCD2", 4) || header.count > 65536) return -1;
+      memcmp(header.magic, "VCD3", 4) || header.count > 65536) return -1;
   uint32_t sum = vcdChecksum(2166136261u, &header, sizeof(header));
   unsigned next = 0;
   for (unsigned i = 0; i < header.count; i++) {
@@ -120,7 +120,7 @@ static int readVcdCatalog(FILE *file, VcdCatalog *catalog) {
 }
 
 static int writeVcdCatalog(FILE *file, const VcdCatalog *catalog, unsigned count) {
-  VcdHeader header = {.magic = "VCD2", .count = count};
+  VcdHeader header = {.magic = "VCD3", .count = count};
   uint32_t sum = vcdChecksum(2166136261u, &header, sizeof(header));
   if (fwrite(&header, sizeof(header), 1, file) != 1) return -1;
   for (unsigned i = 0; i < catalog->count; i++) {
