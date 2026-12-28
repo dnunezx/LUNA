@@ -95,7 +95,7 @@ Use `/VCD/` for `.VCD` files and new BIN/CUE games. LUNA also reads BIN/CUE game
 /VCD/Ridge Racer/Ridge Racer.bin
 ```
 
-Keep each BIN at the relative path named in the cue sheet. LUNA lists the cue sheet as the game entry. PSXCore supports a raw `MODE2/2352` data track and optional raw audio tracks across one or more BIN files. Use a recent LUNA build that includes BIN/CUE support.
+Keep each BIN at the relative path named in the cue sheet. LUNA lists the cue sheet as the game entry. PSXCore supports a raw `MODE2/2352` data track and optional raw audio tracks across one or more BIN files. Both `FILE "Game (Track 1).bin" BINARY` and `FILE Game (Track 1).bin BINARY` work.
 
 Place both supported POPS firmware files on the same drive as the game images, including games in the Ember folder.
 
@@ -113,6 +113,8 @@ Press L3 to choose **Mix** or **PS1**, select a game, and press Cross. Missing d
 A disc set combines two to four CUE or VCD images on one supported game volume into one library entry with a shared virtual memory-card pair. You can mix formats. Select one CUE per disc and keep its BIN tracks in place. PSXCore reads them directly without conversion.
 
 On a complete scan, LUNA groups matching names such as `Game (Disc 1).cue` and `Game (Disc 2).cue`. It also recognizes labels such as `Game-CD1`, `Game [Disk 02]` and `Game - Disc 1 of 3`. A game database is unnecessary. Each disc can have a different serial.
+
+You can keep each disc in its own folder. For example, `Game (Disc 1)/Game (Disc 1).cue` and `Game (Disc 2)/Game (Disc 2).cue` belong to one set. When a folder and its image both give a disc number or total, those labels must agree.
 
 Check the disc count before playing. Missing numbers, duplicate positions and conflicting editions can leave discs listed separately. Without a stated total, LUNA cannot tell whether the final disc is missing. Use **Manage discs** to save an order for any set. Saved playlists take priority over the labels.
 
@@ -179,7 +181,9 @@ Use the default shared virtual cards on the game drive, or create and assign a n
 /POPS/CARDS/<name>/card1.vmc     Named pair, slot 2
 ```
 
-Each card is 128 KB. The manager supports import, export, backups of both cards, and recovery of interrupted card operations. Importing into a shared card affects every game using it. These management features are part of the experimental PS1 integration; real-game save/reload testing remains ongoing.
+Each card is 128 KB. **Back up both cards** requires two readable virtual cards and verifies both copies. If you have only one virtual card, open its slot and choose **Back Up**. Incomplete recovery copies stay separate from backups that can restore both cards.
+
+The manager also supports import, export and recovery of interrupted card operations. Importing into a shared card affects every game using it. Real-game save and reload testing is ongoing.
 
 For a single-disc ATA or USB game, **Slot 1 source** can use a writable physical PS1 card or compatible MMCE card in the console's second memory-card slot. The other in-game card stays virtual. MMCE Game ID requires sd2psXtd with PS1 Game ID enabled and an existing channel 1 card image for the game.
 

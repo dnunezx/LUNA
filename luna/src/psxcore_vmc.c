@@ -391,7 +391,7 @@ const char *lunaPsxVmcCard(const char *path, unsigned char hash[32]) {
   if (hash && !bad) np_sha256_final(&sha, hash);
   return bad ? "The PS1 card is invalid or unreadable." : NULL;
 }
-static const char *copyVerified(const char *source, const char *destination) {
+static const char *copyChecked(const char *source, const char *destination, const unsigned char *expected) {
   iox_stat_t before, after;
   if (!missing(destination)) return "The destination exists or cannot be checked.";
   if (statPath(source, &before) < 0 || !FIO_S_ISREG(before.mode) || before.hisize || before.size > 2 * 1024 * 1024)
@@ -412,6 +412,7 @@ static const char *copyVerified(const char *source, const char *destination) {
   if (statPath(source, &after) < 0 || before.size != after.size || memcmp(before.mtime, after.mtime, sizeof(before.mtime))) bad = 1;
   if (bad) return "Copy failed. The partial copy was preserved.";
   np_sha256_final(&sha, original);
+  if (expected && memcmp(original,expected,32)) return "The card changed during backup. Try again.";
   if (statPath(destination, &after) < 0 || after.hisize || after.size != before.size) return "The copied file has the wrong size.";
   in = fileXioOpen(destination, FIO_O_RDONLY, 0); if (in < 0) return "Cannot reopen the copied file.";
   np_sha256_init(&sha); done = 0;
@@ -422,6 +423,9 @@ static const char *copyVerified(const char *source, const char *destination) {
   if (fileXioClose(in) < 0) bad = 1;
   np_sha256_final(&sha, copied);
   return bad || memcmp(original, copied, 32) ? "The copied file failed verification." : NULL;
+}
+static const char *copyVerified(const char *source, const char *destination) {
+  return copyChecked(source,destination,NULL);
 }
 
 // Only the individual slot's Recover menu handles .luna-* replacements.
@@ -592,10 +596,28 @@ const char *lunaPsxVmcCreate(const char *root,const char *name,char key[49]) {
   LunaPsxVmcSettings s={0};s.mode=LUNA_PS1_CARDS_CUSTOM;memcpy(s.volume,id,16);snprintf(s.key,sizeof(s.key),"%s",name);
   error=lunaPsxVmcPrepare(&s,1);if(!error)snprintf(key,49,"%s",name);return error;
 }
-static const char *snapshot(const char *base,char out[256],int recovery) {
+// Require the live slots being replaced. Recovery (mask zero) preserves
+// every available candidate, including unreadable card formats.
+static const char *snapshot(const char *base,char out[256],unsigned required) {
   char cards[2][NP_FILE_PATH_BYTES],path[288],destination[288],parent[128];
   const char *error=lunaPsxVmcPaths(base,cards);if(error)return error;
-  if(!recovery) { error=checkRecovery(base,0);if(error)return error; }
+  // Pair restore requires both live images. A physical slot 1 launch can
+  // legitimately leave only card1, and a .prev cannot stand in for card0.
+  unsigned char hashes[2][32];
+  unsigned verified=0;
+  if(required) {
+    error=checkRecovery(base,0);if(error)return error;
+    for(unsigned i=0;i<2;++i) {
+      pairFile(path,base,cards[i],"");
+      if(missing(path)) {
+        if(!(required & (1u<<i)))continue;
+        if(required!=3)return "The card to replace is missing.";
+        return "Both cards are required. Back up a single card from its slot menu.";
+      }
+      error=lunaPsxVmcCard(path,hashes[i]);if(error)return error;
+      verified|=1u<<i;
+    }
+  }
   snprintf(parent,sizeof(parent),"%.*s/POPS/BACKUPS",(int)lunaPsxRootLength(base),base);error=directory(parent);if(error)return error;
   for(unsigned i=1;i<=9999;++i) {
     snprintf(out,256,"%s/%llu_%04u",parent,(unsigned long long)GetTimerSystemTime(),i);
@@ -604,15 +626,16 @@ static const char *snapshot(const char *base,char out[256],int recovery) {
   }
   error=directory(out);if(error)return error;
   const char *suffix[]={"",".prev",".new",".bak",".recover",".recovery-old"};
-  int copied=0;
+  unsigned live=0;
   for(unsigned i=0;i<2;++i)for(unsigned j=0;j<6;++j) {
     pairFile(path,base,cards[i],suffix[j]);
-    if(missing(path))continue;
-    if(!recovery && j==0){error=lunaPsxVmcCard(path,NULL);if(error)return error;}
+    if(required && !j) {
+      if(!(verified & (1u<<i)))continue;
+    } else if(missing(path))continue;
     snprintf(destination,sizeof(destination),"%s/card%u%s",out,i,suffix[j]);
-    error=copyVerified(path,destination);if(error)return error;++copied;
+    error=copyChecked(path,destination,(required && !j)?hashes[i]:NULL);if(error)return error;
+    if(!j && (required || !lunaPsxVmcCard(destination,NULL)))++live;
   }
-  if(!copied && !recovery)return "There are no card images to back up.";
   const char *journals[]={"cards.pending","cards.pending.new"};
   for(unsigned i=0;i<2;++i) {
     snprintf(path,sizeof(path),"%s/%s",base,journals[i]);
@@ -620,10 +643,17 @@ static const char *snapshot(const char *base,char out[256],int recovery) {
     snprintf(destination,sizeof(destination),"%s/%s",out,journals[i]);
     error=copyVerified(path,destination);if(error)return error;
   }
+  // Recovery must preserve even a lone or damaged candidate, without
+  // advertising that snapshot as a restorable pair.
+  if(live!=2) {
+    snprintf(path,sizeof(path),"%s/recovery.ok",out);
+    static const char label[]="LUNA PS1 recovery candidates\n";
+    return newFile(path,label,sizeof(label)-1);
+  }
   snprintf(path,sizeof(path),"%s/backup.ok",out);
   return newFile(path,"LUNA PS1 shared backup 2\n",25);
 }
-const char *lunaPsxVmcBackup(const char *base,char out[256]) {return snapshot(base,out,0);}
+const char *lunaPsxVmcBackup(const char *base,char out[256]) {return snapshot(base,out,3);}
 const char *lunaPsxVmcReplace(const char *base,const char *source,int slot) {
   if(slot < -1 || slot > 1)return "Choose a valid slot.";
   const char *error=checkRecovery(base,0);if(error)return error;
@@ -643,7 +673,7 @@ const char *lunaPsxVmcReplace(const char *base,const char *source,int slot) {
     error=lunaPsxVmcCard(cards[i],NULL);if(error)return error;
     snprintf(stage[i],sizeof(stage[i]),"%s.new",cards[i]);snprintf(old[i],sizeof(old[i]),"%s.bak",cards[i]);
   }
-  error=lunaPsxVmcBackup(base,backup);if(error)return error;
+  error=snapshot(base,backup,slot<0?3u:1u<<slot);if(error)return error;
   snprintf(pending,sizeof(pending),"%s/cards.pending",base);error=newFile(pending,"replace\n",8);if(error)return error;
   for(int i=0;i<2;++i)if(slot<0 || slot==i) {
     error=copyVerified(inputs[i],stage[i]);if(error)return error;
@@ -672,7 +702,7 @@ const char *lunaPsxVmcRecover(const char *base,int slot,const char *suffix) {
       if(!missing(source) && !lunaPsxVmcCard(source,NULL))return "A valid saved card exists. Choose that recovery image.";
     }
   } else { error=lunaPsxVmcCard(source,hash);if(error)return error; }
-  error=snapshot(base,backup,1);if(error)return error;
+  error=snapshot(base,backup,0);if(error)return error;
   snprintf(pending,sizeof(pending),"%s/cards.pending",base);
   if(missing(pending)) {
     char journalStage[168];snprintf(journalStage,sizeof(journalStage),"%s.new",pending);

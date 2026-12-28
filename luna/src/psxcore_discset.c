@@ -304,6 +304,11 @@ static int stripLabel(char *name,DiscLabel *label) {
     return 1;
 }
 
+// Bare disc labels need a title folder below the library root.
+static int titleFolder(const char *path) {
+    return *path && strchr(path+1,'/') && strcasecmp(path,"/EMBER/games");
+}
+
 static int discLabel(const char *path,char key[256],DiscLabel *label) {
     if(!np_file_image_path_valid(path,LUNA_DISC_PATH_BYTES))return 0;
     strcpy(key,path);
@@ -317,20 +322,30 @@ static int discLabel(const char *path,char key[256],DiscLabel *label) {
     char *parent=strrchr(key,'/')+1;
     DiscLabel folder;
     int nested=stripLabel(parent,&folder);
-    if(nested<0 || (nested && marked))return 0;
+    if(nested<0)return 0;
     if(nested) {
+        // Per-disc folders often repeat the image label. Require agreement
+        // and preserve an explicit set size from either component.
+        if(marked) {
+            if(folder.number!=label->number ||
+               (folder.total && label->total && folder.total!=label->total))return 0;
+            if(!folder.total)folder.total=label->total;
+            if(!*parent && !*file) {
+                parent[-1]=0;
+                if(!titleFolder(key))return 0;
+                parent[-1]='/';
+            }
+        }
         // /Game/Disc 2/image.cue => /Game//image. Retain the common stem.
         *label=folder;
         char *end=parent+strlen(parent);
         *end++='/';
         memmove(end,file,strlen(file)+1);
-        return *end!=0;
+        return 1;
     }
     if(!marked)return 0;
+    if(!*file && !titleFolder(key))return 0;
     *slash='/';
-    if(*file)return 1;
-    // Bare Disc 1.cue and Disc 2.cue need a dedicated game folder.
-    if(parent==key+1 || !strcasecmp(parent,"POPS/"))return 0;
     return 1;
 }
 
@@ -415,7 +430,8 @@ static int groupGame(const TargetList *saved,DiscCandidate *members,unsigned cou
                 if(!strcasecmp(set.paths[i],t->discs->paths[j]))return 0;
     }
     size_t length=strlen(key);
-    if(key[length-1]=='/')key[length-1]=0;
+    while(length && key[length-1]=='/')key[--length]=0;
+    if(!length)return 0;
     char *name=strdup(strrchr(key,'/')+1);
     if(!name)return -ENOMEM;
     first->discs=malloc(sizeof(set));
