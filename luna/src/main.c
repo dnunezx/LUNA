@@ -264,9 +264,12 @@ int main(int argc, char *argv[]) {
     } else {
       break;
     }
-    // A rescan can replace the entire list, including the previous selection.
-    initial = startupTarget(titles);
-    startupView = initial ? loadStartupLibraryView(initial) : UI_VIEW_CLASSIC;
+    // The remembered view still applies if the rescan dropped the selected game.
+    int restoredView = -1;
+    int restoredIdx = titles->total ? storageRestoreSelection(titles, &restoredView) : -1;
+    initial = restoredIdx >= 0 ? getTargetByIdx(titles, restoredIdx) : startupTarget(titles);
+    startupView = restoredView >= 0 ? (UILibraryView)restoredView :
+                  initial ? loadStartupLibraryView(initial) : UI_VIEW_CLASSIC;
     preparedCollectionIdx = -1;
   }
   if (res) {

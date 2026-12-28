@@ -5,6 +5,6 @@
  * Membership changes are explicit; the caller handles launch after cleanup. */
 typedef struct { int genre,inGames; Target *selectedGame; } LunaGenreBrowser;
 enum { LUNA_GENRE_BROWSER_BACK, LUNA_GENRE_BROWSER_LAUNCH };
-int uiGenresLoop(TargetList *library,Target *assignmentTarget,TargetFilter platform,
-                 const unsigned char *favorites,LunaGenreBrowser *state,Target **launchTarget);
+int uiGenresLoop(TargetList *library,const TargetList *visible,Target *assignmentTarget,
+                 LunaGenreBrowser *state,Target **launchTarget);
 #endif

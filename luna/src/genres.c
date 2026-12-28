@@ -105,7 +105,6 @@ static int findGenre(const char *name) {
   if(!strcasecmp(name,"Rhythm Action") || !strcasecmp(name,"Rhythm & Music"))return 10;
   return -1;
 }
-int lunaGenreCount(void) { return LUNA_GENRE_DEFAULTS; }
 const char *lunaGenreName(int genre) {
   return genre==LUNA_GENRE_UNASSIGNED ? "Unassigned" :
          genre>=0 && genre<LUNA_GENRE_DEFAULTS ? defaults[genre] : "All Games";
@@ -203,18 +202,4 @@ int lunaGenreSet(Target *target,uint32_t mask) {
     if(targetMetadataDevice(t)==device && !strcmp(targetMetadataKey(t,other),key))masks[t->idx]=mask;
   }
   return result;
-}
-int lunaGenreFilter(TargetList *view,const TargetList *source,TargetFilter platform,
-                    const uint8_t *favorites,int genre) {
-  int result=filterTargetView(view,source,platform,favorites);
-  if(result || genre==-1)return result;
-  if(genre!=LUNA_GENRE_UNASSIGNED && (genre<0 || genre>=LUNA_GENRE_DEFAULTS))return -EINVAL;
-  int count=0;
-  for(int i=0;i<view->total;i++) {
-    uint32_t mask=lunaGenreMask(view->byIndex[i]);
-    if(genre==LUNA_GENRE_UNASSIGNED ? !mask : (mask&(1U<<genre))!=0)
-      view->byIndex[count++]=view->byIndex[i];
-  }
-  view->total=count;view->first=count?view->byIndex[0]:NULL;view->last=count?view->byIndex[count-1]:NULL;
-  return 0;
 }

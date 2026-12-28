@@ -1612,6 +1612,7 @@ typedef struct {
   uint32_t startMs;
   uint32_t lastDrawMs;
   int cancelled;
+  char *buffer; // Shared by all files in one copy or verification pass.
 } CopyProgress;
 
 static int copyCancelled(CopyProgress *progress) {
@@ -1655,7 +1656,7 @@ static void showCopyProgress(CopyProgress *progress, const char *name,
                        percent);
 }
 
-// Each directory owns one set of child paths. Measurement needs only the source.
+// Measurement and cleanup need only the source path.
 static int walkTransferDirectory(const char *source, const char *destination, int depth,
                                  CopyProgress *progress,
                                  int (*visit)(const char *, const char *, int, CopyProgress *)) {
@@ -1738,7 +1739,8 @@ static int copyTree(const char *source, const char *destination, int depth,
     close(input);
     return -1;
   }
-  char *buffer = malloc(COPY_BUFFER_SIZE);
+  if (!progress->buffer) progress->buffer = malloc(COPY_BUFFER_SIZE);
+  char *buffer = progress->buffer;
   int result = buffer == NULL ? -1 : 0;
   uint64_t copiedBytes = 0;
   progress->files++;
@@ -1767,7 +1769,6 @@ static int copyTree(const char *source, const char *destination, int depth,
   }
   if (progress->cancelled || copiedBytes != (uint64_t)info.st_size)
     result = -1;
-  free(buffer);
   if (close(output) != 0)
     result = -1;
   if (close(input) != 0)
@@ -1800,7 +1801,8 @@ static int verifyTree(const char *source, const char *destination, int depth,
       close(destinationFd);
     return -1;
   }
-  char *buffers = malloc(2 * COPY_BUFFER_SIZE);
+  if (!progress->buffer) progress->buffer = malloc(2 * COPY_BUFFER_SIZE);
+  char *buffers = progress->buffer;
   int result = buffers == NULL ? -1 : 0;
   uint64_t verifiedBytes = 0;
   while (result == 0 && !copyCancelled(progress)) {
@@ -1830,44 +1832,26 @@ static int verifyTree(const char *source, const char *destination, int depth,
   }
   if (progress->cancelled || verifiedBytes != (uint64_t)sourceInfo.st_size)
     result = -1;
-  free(buffers);
   if (close(sourceFd)) result = -1;
   if (close(destinationFd)) result = -1;
   return result;
 }
 
 // Removes temporary trees, replaced-item backups, or a verified move source.
-static int removeCopyTree(const char *path, int depth) {
+static int removeCopyEntry(const char *path, const char *destination, int depth,
+                           CopyProgress *progress) {
   struct stat info;
   if (depth > COPY_MAX_DEPTH || stat(path, &info) != 0)
     return -1;
   if (!S_ISDIR(info.st_mode))
     return unlink(path);
-  DIR *directory = opendir(path);
-  if (directory == NULL)
+  if (walkTransferDirectory(path, destination, depth, progress, removeCopyEntry))
     return -1;
-  struct dirent *item;
-  int result = 0;
-  while (!result) {
-    errno = 0;
-    item = readdir(directory);
-    if (!item) {
-      if (errno) result = -1;
-      break;
-    }
-    char *child;
-    if (!strcmp(item->d_name, ".") || !strcmp(item->d_name, ".."))
-      continue;
-    child = malloc(PATH_MAX + 1);
-    if (child == NULL || !joinPath(child, PATH_MAX + 1, path, item->d_name) ||
-        removeCopyTree(child, depth + 1) != 0)
-      result = -1;
-    free(child);
-  }
-  if (closedir(directory) < 0) result = -1;
-  if (result == 0 && rmdir(path) != 0)
-    result = -1;
-  return result;
+  return rmdir(path);
+}
+
+static int removeCopyTree(const char *path) {
+  return removeCopyEntry(path, NULL, 0, NULL);
 }
 
 static int findCopyTempPath(const char *folder, const char *destination,
@@ -1973,7 +1957,7 @@ static int commitStagedCopy(const char *folder, const char *staging,
       return -1;
     if (rename(staging, destination) != 0)
       return rename(backup, destination) == 0 ? -1 : -2;
-    return removeCopyTree(backup, 0) == 0 ? 0 : 1;
+    return removeCopyTree(backup) == 0 ? 0 : 1;
   }
   if (stat(destination, &info) == 0 || rename(staging, destination) != 0)
     return -1;
@@ -2138,18 +2122,22 @@ static void runCopyQueue(const BrowserRoot *roots, int rootCount,
     progress.itemIndex = completed + skipped + 1;
     showCopyProgress(&progress, name, 1);
     int result = copyTree(item->path, staging, 0, &progress);
+    free(progress.buffer);
+    progress.buffer = NULL;
     int verificationFailed = 0;
     if (result == 0) {
       drawFileManagerFrame(roots, rootCount, browser, queue, trayCollapsed, lunaText("Verifying copied data..."),
                            PROMPT_ONE(ICON_CIRCLE, lunaText("Cancel verification")), -1);
       result = verifyTree(item->path, staging, 0, &progress);
+      free(progress.buffer);
+      progress.buffer = NULL;
       verificationFailed = result != 0;
     }
     if (result == 0)
       result = commitStagedCopy(destinationPane->path, staging,
                                 destination, replace);
     if (result < 0) {
-      int cleanup = stat(staging, &info) == 0 ? removeCopyTree(staging, 0) : 0;
+      int cleanup = stat(staging, &info) == 0 ? removeCopyTree(staging) : 0;
       if (result == -2)
         snprintf(status, statusSize,
                  lunaText("Replace rollback failed; check LUNAxx.BAK and LUNAxx.TMP."));
@@ -2164,7 +2152,7 @@ static void runCopyQueue(const BrowserRoot *roots, int rootCount,
     }
     if (result == 1)
       warnings++;
-    if (move && removeCopyTree(item->path, 0) != 0)
+    if (move && removeCopyTree(item->path) != 0)
       warnings++;
     completed++;
     queueRemove(queue, index);

@@ -55,6 +55,7 @@ typedef struct {
   char vmcSlotLabel[2][25];
 } LunaGameOptions;
 
+void lunaGameOptionsReadPs1(LunaGameOptions *options, ArgumentList *arguments);
 void lunaGameOptionsRead(LunaGameOptions *options, ArgumentList *arguments);
 int lunaGameOptionsSetPs1Disc(LunaGameOptions *options, ArgumentList *arguments, int disc);
 uint8_t lunaGetOplCompatMask(ArgumentList *arguments);

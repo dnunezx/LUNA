@@ -49,7 +49,7 @@ uint8_t lunaGetOplCompatMask(ArgumentList *arguments) {
   return *end == '\0' && mask < (1UL << LUNA_OPL_COMPAT_COUNT) ? mask : 0;
 }
 
-void lunaGameOptionsRead(LunaGameOptions *options, ArgumentList *arguments) {
+void lunaGameOptionsReadPs1(LunaGameOptions *options, ArgumentList *arguments) {
   memset(options, 0, sizeof(*options));
   options->ps1CodeValidation = argumentEnabled(arguments, "luna_ps1_code_validation");
   options->ps1HdtvFix = argumentEnabled(arguments, "luna_ps1_hdtv_fix");
@@ -58,6 +58,10 @@ void lunaGameOptionsRead(LunaGameOptions *options, ArgumentList *arguments) {
     const char *value = startDisc->value;
     options->ps1StartDisc = value && value[0]>='1' && value[0]<='4' && !value[1] ? value[0]-'1' : -1;
   }
+}
+
+void lunaGameOptionsRead(LunaGameOptions *options, ArgumentList *arguments) {
+  lunaGameOptionsReadPs1(options, arguments);
   Argument *compat = getArgument(arguments, "gc");
   if (compat != NULL && !compat->isDisabled && compat->value != NULL) {
     for (int i = 0; i < LUNA_GAME_COMPAT_COUNT; i++)

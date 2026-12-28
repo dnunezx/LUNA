@@ -461,11 +461,6 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
   uint32_t entryStartMs = 0;
   uint32_t entryDurationMs = LIBRARY_VIEW_ENTRY_MS;
   int caseViewSwitchPending = 0;
-  int restoredView = view;
-  int restoredIdx = storageRestoreSelection(titles, &restoredView);
-  if (restoredIdx >= 0)
-    curTarget = getTargetByIdx(titles, restoredIdx);
-  view = (UILibraryView)restoredView;
 #ifdef LUNA_ENABLE_PSXCORE
   if (!libraryPlatformFilterLoaded) {
     libraryPlatformFilter = loadLastGameMode(curTarget);
@@ -1307,8 +1302,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
       releaseGridCovers();
       for(;;) {
         Target *launchTarget=NULL;
-        int action=uiGenresLoop(allTitles,curTarget,libraryPlatformFilter,
-            favoritesOnly?allFavoriteFlags:NULL,&genreBrowser,&launchTarget);
+        int action=uiGenresLoop(allTitles,titles,curTarget,&genreBrowser,&launchTarget);
         if(action!=LUNA_GENRE_BROWSER_LAUNCH || !launchTarget)break;
         if(uiLaunchTitleWithCheats(launchTarget,NULL,NULL)!=0)return -1;
         // A failed preflight reopens the same genre and selected game.
@@ -1788,7 +1782,7 @@ static int uiLaunchPs1Cards(Target *target, ArgumentList *arguments) {
     for(;;){drawPsxLaunchMessage(lunaText("Could not read PS1 game settings."),lunaText("Press Triangle to return"),0);if(readInput()&PAD_TRIANGLE)return 0;}
   }
   LunaGameOptions options;
-  lunaGameOptionsRead(&options,arguments?arguments:&saved);
+  lunaGameOptionsReadPs1(&options,arguments?arguments:&saved);
   clearArguments(&saved);
   int startDisc=options.ps1StartDisc;
   if(target->discs && !target->discs->error[0] && startDisc>=0 && (unsigned)startDisc<target->discs->count) {

@@ -16,44 +16,30 @@
 
 typedef struct {
   PsnowGenreModel model;
-  int genres[PSNOW_GENRE_ITEMS],counts[PSNOW_GENRE_ITEMS],count,assign;
+  int counts[LUNA_GENRE_DEFAULTS],assign;
   int inGames,assignFromGames,gameSelected;
-  int assignGenre,assignSelected,assignHeld,assignFrames;
+  int assignSelected,assignHeld,assignFrames;
   LunaCubePageFocus assignFocus;
   LunaMenuFocus gameFocus;
   uint32_t assignRepeatAt;
   TargetList *library,*games;
+  const TargetList *visible;
   LunaGenreBrowser *state;
   Target *target;
-  TargetFilter platform;
-  const unsigned char *favorites;
   char status[160];
 } GenreMenu;
 #include "genre_lettering.inc"
 
-static int matches(const GenreMenu *m,const Target *t) {
-  return !(m->platform==TARGET_PS2_ONLY && t->platform!=TARGET_PS2) &&
-         !(m->platform==TARGET_PS1_ONLY && t->platform!=TARGET_PS1) &&
-         (!m->favorites || m->favorites[t->idx]);
-}
 static void populate(GenreMenu *m,int selectedGenre) {
   genreLetteringOpen();
   setGenreCoverArt(0);
-  int counts[LUNA_GENRE_LIMIT]={0};
-  for(int i=0;i<m->library->total;i++) {
-    Target *t=getTargetByIdx(m->library,i);
-    if(!matches(m,t))continue;
-    uint32_t mask=lunaGenreMask(t);
-    for(int g=0;g<lunaGenreCount();g++)if(mask&(1U<<g))counts[g]++;
+  memset(m->counts,0,sizeof(m->counts));
+  for(int i=0;i<m->visible->total;i++) {
+    uint32_t mask=lunaGenreMask(m->visible->byIndex[i]);
+    for(int g=0;g<LUNA_GENRE_DEFAULTS;g++)if(mask&(1U<<g))m->counts[g]++;
   }
-  m->count=0;
-  for(int g=0;g<lunaGenreCount();g++) {
-    m->genres[m->count]=g;m->counts[m->count++]=counts[g];
-  }
-  int selected=0;
-  for(int i=0;i<m->count;i++)if(m->genres[i]==selectedGenre)selected=i;
-  m->state->genre=m->genres[selected];m->state->inGames=m->inGames=0;
-  psnowGenreInit(&m->model,m->count,selected,gsGlobal->Mode==GS_MODE_PAL?50:60);
+  psnowGenreInit(&m->model,LUNA_GENRE_DEFAULTS,selectedGenre,gsGlobal->Mode==GS_MODE_PAL?50:60);
+  m->state->genre=m->model.selected;m->state->inGames=m->inGames=0;
 }
 static uint64_t faded(uint64_t color,float alpha) {
   return (color&~(255ULL<<24))|((uint64_t)(((color>>24)&255)*alpha)<<24);
@@ -63,11 +49,19 @@ static const char *genreLabel(int genre) {
   return genre<LUNA_GENRE_DEFAULTS?lunaText(name):name;
 }
 static int openGames(GenreMenu *m,int genre) {
-  if(genre<0 || genre>=lunaGenreCount())return -1;
+  if(genre<0 || genre>=LUNA_GENRE_DEFAULTS)return -1;
   genreLetteringClose();
   releasePSBBNCovers();
   setGenreCoverArt(1);
-  if(lunaGenreFilter(m->games,m->library,m->platform,m->favorites,genre))return -1;
+  // The visible list already reflects the library's platform and Favorites filters.
+  TargetList *games=m->games;
+  games->total=0;
+  for(int i=0;i<m->visible->total;i++) {
+    Target *game=m->visible->byIndex[i];
+    if(lunaGenreMask(game)&(1U<<genre))games->byIndex[games->total++]=game;
+  }
+  games->first=games->total?games->byIndex[0]:NULL;
+  games->last=games->total?games->byIndex[games->total-1]:NULL;
   m->state->genre=genre;m->state->inGames=m->inGames=1;m->assign=0;
   m->gameFocus=(LunaMenuFocus){0};
   m->gameSelected=targetViewIndex(m->games,m->state->selectedGame);
@@ -83,35 +77,33 @@ static int openGames(GenreMenu *m,int genre) {
 static void openAssignment(GenreMenu *m) {
   genreLetteringClose();
   m->assignFromGames=m->inGames;
-  m->assignGenre=m->inGames?m->state->genre:m->genres[m->model.selected];
   Target *selected=m->inGames?m->state->selectedGame:m->target;
   releasePSBBNCovers();setGenreCoverArt(0);setCollectionArtForeground(0);
   uiCubeGenreEnd();
-  filterTargetView(m->games,m->library,TARGET_ALL,NULL);
-  m->assignSelected=targetViewIndex(m->games,selected);
-  if(m->assignSelected<0)m->assignSelected=0;
+  // Assignment always includes every title, in canonical library order.
+  m->assignSelected=selected?selected->idx:0;
   m->assignFocus=(LunaCubePageFocus){.selected=-1};
   m->assignHeld=m->assignFrames=0;m->assign=1;m->inGames=0;m->status[0]=0;
 }
 static const char *assignmentLabel(void *context,int row) {
   GenreMenu *m=context;
-  return getTargetByIdx(m->games,row)->name;
+  return getTargetByIdx(m->library,row)->name;
 }
 static const char *assignmentValue(void *context,int row) {
   GenreMenu *m=context;
-  return lunaGenreMask(getTargetByIdx(m->games,row))&(1U<<m->assignGenre)?"On":"Off";
+  return lunaGenreMask(getTargetByIdx(m->library,row))&(1U<<m->state->genre)?"On":"Off";
 }
 static void drawAssignment(GenreMenu *m) {
   char subtitle[160];snprintf(subtitle,sizeof(subtitle),"%s  (%d / %d)",
-      genreLabel(m->assignGenre),m->games->total?m->assignSelected+1:0,m->games->total);
+      genreLabel(m->state->genre),m->library->total?m->assignSelected+1:0,m->library->total);
   uiCubePanelGlassDraw(gsGlobal->Width*22/640,gsGlobal->Height*99/480,
       gsGlobal->Width*518/640,gsGlobal->Height*383/480,4,0);
   LunaCubePage page={.title="Assign",.sectionTitle="Genres",.subtitle=subtitle,
-      .count=m->games->total,.label=assignmentLabel,.value=assignmentValue,.context=m,
+      .count=m->library->total,.label=assignmentLabel,.value=assignmentValue,.context=m,
       .status=m->status[0]?m->status:"Select games to add or remove.",.libraryFooter=1};
   uiCubeSubmenuPageDraw(&page,m->assignSelected,&m->assignFocus,1);
-  Target *game=getTargetByIdx(m->games,m->assignSelected);
-  int assigned=game && (lunaGenreMask(game)&(1U<<m->assignGenre));
+  Target *game=getTargetByIdx(m->library,m->assignSelected);
+  int assigned=game && (lunaGenreMask(game)&(1U<<m->state->genre));
   const ButtonPrompt prompts[]={{ICON_CROSS,lunaText(assigned?"Remove":"Add")},
                                {ICON_CIRCLE,lunaText("Done")}};
   uiCubeSubmenuFooterDraw(&(PromptBar){NULL,prompts,2},1);
@@ -190,14 +182,14 @@ static void draw(GenreMenu *m) {
   psnowRingDraw(&m->model);
   if(m->inGames){drawGames(m);goto footer;}
   int order[PSNOW_GENRE_ITEMS];PsnowVec positions[PSNOW_GENRE_ITEMS];
-  for(int i=0;i<m->count;i++) {order[i]=i;positions[i]=psnowGenreCubePosition(&m->model,i);}
-  for(int i=1;i<m->count;i++) {
+  for(int i=0;i<m->model.count;i++) {order[i]=i;positions[i]=psnowGenreCubePosition(&m->model,i);}
+  for(int i=1;i<m->model.count;i++) {
     int next=order[i],j=i;
     while(j && positions[order[j-1]].z>positions[next].z){order[j]=order[j-1];j--;}
     order[j]=next;
   }
   LunaGenreCrystal crystals[PSNOW_GENRE_ITEMS];
-  for(int j=0;j<m->count;j++) {
+  for(int j=0;j<m->model.count;j++) {
     int i=order[j];PsnowVec p=positions[i];PsnowGenreItem *item=&m->model.items[i];
     float alpha=psnowGenreCubeAlpha(&m->model);
     /* AddCubeMenu: crystal offset is (0,100,0) in world space. */
@@ -205,18 +197,18 @@ static void draw(GenreMenu *m) {
         item->rotation[2],alpha,i==m->model.selected,item->color[0],item->color[1],item->color[2],
         psnowCrystalRefraction(m->model.entryAge),psnowCrystalRefraction(m->model.entryAge)};
   }
-  uiCubeGenreDraw(crystals,m->count,psnowGenreProjectionScale(&m->model));
-  for(int j=0;j<m->count;j++) {
+  uiCubeGenreDraw(crystals,m->model.count,psnowGenreProjectionScale(&m->model));
+  for(int j=0;j<m->model.count;j++) {
     int i=order[j];PsnowVec p=positions[i];
     float alpha=psnowGenreLabelAlpha(&m->model,i),depth=600-p.z;
     if(alpha<=.01f || depth<64)continue;
     float scale=500*psnowGenreProjectionScale(&m->model)/depth;
     float cx=320+p.x*scale,cy=240-p.y*scale;
-    const char *label=genreLabel(m->genres[i]);
+    const char *label=genreLabel(i);
     /* Original front-facing labels retain their projected anchors. Fit only
      * viewport edges and the library footer to the active output/font. */
     uint64_t color=i==m->model.selected?GS_SETREG_RGBA(255,255,0,128):FontMainColor;
-    if(!genreLetteringDraw(m->genres[i],cx,cy,28,faded(color,alpha)))
+    if(!genreLetteringDraw(i,cx,cy,28,faded(color,alpha)))
       centerText(cx,cy,28,faded(color,alpha),label);
     if(i==m->model.selected)drawGenreCount(m,m->counts[i]);
   }
@@ -241,14 +233,14 @@ present:
   gsKit_set_test(gsGlobal,GS_ZTEST_ON);
   gsKit_queue_exec(gsGlobal);gsKit_finish();gsKit_sync_flip(gsGlobal);usleep(1000);
 }
-int uiGenresLoop(TargetList *library,Target *target,TargetFilter platform,
-                 const unsigned char *favorites,LunaGenreBrowser *state,Target **launchTarget) {
+int uiGenresLoop(TargetList *library,const TargetList *visible,Target *target,
+                 LunaGenreBrowser *state,Target **launchTarget) {
   if(launchTarget)*launchTarget=NULL;
-  if(!library || !target || !state || !launchTarget)return LUNA_GENRE_BROWSER_BACK;
+  if(!library || !visible || !target || !state || !launchTarget)return LUNA_GENRE_BROWSER_BACK;
   static GenreMenu menu;
   memset(&menu,0,sizeof(menu));menu.library=library;menu.target=target;
-  menu.platform=platform;menu.favorites=favorites;menu.state=state;
-  menu.games=createTargetView(library);if(!menu.games)return LUNA_GENRE_BROWSER_BACK;
+  menu.visible=visible;menu.state=state;
+  menu.games=createTargetView(visible);if(!menu.games)return LUNA_GENRE_BROWSER_BACK;
   uiCubeGenreBegin();
   int ringError=psnowRingOpen();
   if(!state->inGames || openGames(&menu,state->genre))populate(&menu,state->genre);
@@ -270,8 +262,8 @@ int uiGenresLoop(TargetList *library,Target *target,TargetFilter platform,
         uiMenuTextClose();
         uiCubeGenreBegin();
         menu.assign=0;
-        if(menu.assignFromGames)openGames(&menu,menu.assignGenre);
-        else populate(&menu,menu.assignGenre);
+        if(menu.assignFromGames)openGames(&menu,state->genre);
+        else populate(&menu,state->genre);
       }else if(menu.inGames) {
         releasePSBBNCovers();setCollectionArtForeground(0);
         menu.inGames=state->inGames=0;populate(&menu,state->genre);
@@ -294,14 +286,14 @@ int uiGenresLoop(TargetList *library,Target *target,TargetFilter platform,
       }
       int offset=pressed&PAD_UP?-1:pressed&PAD_DOWN?1:
           pressed&PAD_LEFT?-LUNA_MENU_PANEL_ROWS:pressed&PAD_RIGHT?LUNA_MENU_PANEL_ROWS:0;
-      if(offset && menu.games->total) {
+      if(offset && library->total) {
         menu.assignSelected+=offset;
         if(menu.assignSelected<0)menu.assignSelected=0;
-        if(menu.assignSelected>=menu.games->total)menu.assignSelected=menu.games->total-1;
+        if(menu.assignSelected>=library->total)menu.assignSelected=library->total-1;
         menu.status[0]=0;
-      }else if((pressed&PAD_CROSS) && menu.games->total) {
-        Target *game=getTargetByIdx(menu.games,menu.assignSelected);
-        uint32_t mask=lunaGenreMask(game)^(1U<<menu.assignGenre);
+      }else if((pressed&PAD_CROSS) && library->total) {
+        Target *game=getTargetByIdx(library,menu.assignSelected);
+        uint32_t mask=lunaGenreMask(game)^(1U<<state->genre);
         int error=lunaGenreSet(game,mask);
         snprintf(menu.status,sizeof(menu.status),"%s",lunaText(error?
             "Could not save genres. Check the game drive.":"Saved"));
@@ -311,7 +303,7 @@ int uiGenresLoop(TargetList *library,Target *target,TargetFilter platform,
     int direction=pressed&(PAD_LEFT|PAD_UP)?-1:pressed&(PAD_RIGHT|PAD_DOWN)?1:0;
     if(direction) {
       psnowGenreMove(&menu.model,direction);
-      if(!menu.inGames)state->genre=menu.genres[menu.model.selected];
+      if(!menu.inGames)state->genre=menu.model.selected;
       if(menu.inGames && menu.games->total>1) {
         int previousGame=menu.gameSelected;
         menu.gameSelected=lunaNavWrap(menu.games->total,menu.gameSelected+direction);
@@ -325,8 +317,7 @@ int uiGenresLoop(TargetList *library,Target *target,TargetFilter platform,
         }
         continue;
       }
-      int genre=menu.genres[menu.model.selected];
-      openGames(&menu,genre);
+      openGames(&menu,menu.model.selected);
     }
   }
   releasePSBBNCovers();setGenreCoverArt(0);setCollectionArtForeground(0);freeTargetList(menu.games);

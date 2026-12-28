@@ -371,7 +371,7 @@ static int cubeDraw(CubeMenu *m,const char *status,int confirming,const LunaCube
   ButtonPrompt prompts[]={{ICON_CROSS,lunaText("Open")},
       {ICON_CIRCLE,lunaText("Back")}};
   ButtonPrompt confirm[]={{ICON_CROSS,lunaText("Confirm")},{ICON_CIRCLE,lunaText("Cancel")}};
-  if(!confirming && hub->description) {
+  if(text>0 && !confirming && hub->description) {
     const char *description=hub->description(hub->context,m->selected);
     uiCubeMenuHelpDraw((int)cubeSX(32),(int)cubeSX(608),cubeColor(190,211,232,text),lunaText(description));
   }

@@ -211,19 +211,9 @@ int saveFavoriteFlags(TargetList *titles, const uint8_t *flags, size_t flagCount
   return staged ? result : FAVORITES_STAGED;
 }
 
-static int favoriteInsertionRank(const TargetList *favorites, int originalIndex) {
-  int low = 0, high = favorites->total;
-  while (low < high) {
-    int middle = low + (high - low) / 2;
-    if (favorites->byIndex[middle]->idx < originalIndex) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
-
 int setFavoriteTarget(TargetList *favorites, Target *source, int enabled) {
   if (!favorites || !favorites->borrowed || !source) return -EINVAL;
-  int rank = favoriteInsertionRank(favorites, source->idx);
+  int rank = targetViewLowerBound(favorites, source->idx);
   int present = rank < favorites->total && favorites->byIndex[rank] == source;
   if (!!enabled == present) return 0;
   if (enabled) {

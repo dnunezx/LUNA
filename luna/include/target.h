@@ -82,6 +82,8 @@ int sortTargetList(TargetList *result);
 TargetList *createTargetView(const TargetList *source);
 int filterTargetView(TargetList *view, const TargetList *source,
                      TargetFilter platform, const uint8_t *favorites);
+// Filtered views keep library order. Return the first row at or after this ID.
+int targetViewLowerBound(const TargetList *view, int originalIndex);
 int targetViewIndex(const TargetList *view, const Target *target);
 const char *targetFilterLabel(TargetFilter filter);
 

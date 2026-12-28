@@ -160,11 +160,20 @@ int filterTargetView(TargetList *view, const TargetList *source,
   return 0;
 }
 
+int targetViewLowerBound(const TargetList *view, int originalIndex) {
+  int low = 0, high = view->total;
+  while (low < high) {
+    int middle = low + (high - low) / 2;
+    if (view->byIndex[middle]->idx < originalIndex) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
 int targetViewIndex(const TargetList *view, const Target *target) {
   if (!view || !target) return -1;
-  for (int i = 0; i < view->total; ++i)
-    if (getTargetByIdx((TargetList *)view, i) == target) return i;
-  return -1;
+  int row = targetViewLowerBound(view, target->idx);
+  return row < view->total && view->byIndex[row] == target ? row : -1;
 }
 
 const char *targetFilterLabel(TargetFilter filter) {
