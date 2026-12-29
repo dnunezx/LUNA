@@ -279,6 +279,7 @@ void loadLegacyAppearance(Target *target, LunaAppearance *settings) {
   settings->collectionGameList = legacyChoice(device, collectionGameListTempPath, collectionGameListPath,
                                               switchNames, 2, 0);
   settings->collectionCoverEcho = 0;
+  settings->collectionPs1Frame = 0;
   lunaAnimationDefaults(&settings->animations);
   settings->ps1CaseStyle = legacyChoice(device, ps1CaseStyleTempPath, ps1CaseStylePath,
                                         caseNames, 2, PS1_CASE_TALL);

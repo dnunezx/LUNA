@@ -36,8 +36,8 @@ static inline int isNearestTitleSlot(int total, int slots, int slot, int positio
   return 1;
 }
 
-void drawPSBBNCover(GSTEXTURE *cover, float x1, float y1, float size, int cacheIdx,
-                    int emphasis, int visibility, int z);
+int drawCollectionFramedCover(GSTEXTURE *cover, TargetPlatform platform,
+                              const float corners[4][2], int z, uint64_t color);
 enum { LIBRARY_TITLE_BYTES = 255 };
 void formatPSBBNTitle(const char *source, char destination[LIBRARY_TITLE_BYTES], int maxWidth);
 void getClassicCoverSize(int square, int *width, int *height);

@@ -2931,6 +2931,7 @@ void updatePSBBNCoverResidency(int flowOffset) {
 }
 
 void artCacheShutdown(void) {
+  releaseCollectionPs1Frame();
   releaseCollectionCornerArt();
   clearOrbitCoverHandoffs();
   stopClassicArtWorker();

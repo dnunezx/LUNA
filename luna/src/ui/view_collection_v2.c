@@ -148,7 +148,22 @@ static void drawCollectionV2(TargetList *titles, int selectedTitleIdx, int flowO
     GSTEXTURE *cover = psbbnCoverTextures[cacheIdx];
     if (psbbnCoverLoaded[cacheIdx] && prepareCollectionCoverTexture(cacheIdx) &&
         bindTextureSafe(gsGlobal,cover)) {
-      jacket(cover,&pose);
+      int targetIdx = lunaNavWrap(titles->total, selectedTitleIdx + cacheIdx - PSBBN_COVER_CACHE_FOCUS);
+      TargetPlatform platform = getTargetByIdx(titles, targetIdx)->platform;
+      float left = pose.x, right = pose.x + pose.width;
+      float top = pose.y, bottom = pose.y + pose.height;
+      float opacity = pose.opacity;
+#ifdef LUNA_CAMERA_ANIMATIONS
+      left = lunaCameraDrawX(gsGlobal, left);
+      right = lunaCameraDrawX(gsGlobal, right);
+      top = lunaCameraDrawY(gsGlobal, top);
+      bottom = lunaCameraDrawY(gsGlobal, bottom);
+      opacity *= lunaCameraDrawOpacity;
+#endif
+      const float corners[4][2] = {{left, top}, {right, top}, {left, bottom}, {right, bottom}};
+      if (!drawCollectionFramedCover(cover, platform, corners, 4,
+                                    GS_SETREG_RGBA(0x80, 0x80, 0x80, (int)(0x80 * opacity))))
+        jacket(cover,&pose);
     } else if (collectionCoverMissing(cacheIdx)) {
       int cx = (int)(pose.x + pose.width*.5f), cy = (int)(pose.y + pose.height*.5f);
       drawGlassDiamond(cx,cy,pose.width / 12,4,HeaderTextColor);

@@ -12,7 +12,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#define APPEARANCE_VERSION 15U
+#define APPEARANCE_VERSION 16U
 #define RECORD_LIMIT 4096
 #define RECORD_WRITE_SIZE 2048
 static const char *const recordNames[] = {
@@ -167,6 +167,7 @@ static const AppearanceField fields[] = {
   FIELD(themeBase, lunaThemeNames, 0),
   FIELD(menuCubes.motion, cubeMotions, 0),
   FIELD(menuAccent, menuAccents, 0),
+  FIELD(collectionPs1Frame, switches, 0),
 };
 #define FIELD_COUNT (sizeof(fields)/sizeof(*fields))
 _Static_assert(FIELD_COUNT<64,"Appearance field mask capacity");
@@ -328,6 +329,7 @@ static int readRecord(const char *path, AppearanceRecord *record) {
   if(version<13U) count--;
   if(version<14U) count--; // Earlier saves use Original motion.
   if(version<15U) count--; // Earlier saves use Classic Blue.
+  if(version<16U) count--; // The PS1 frame setting was added in version 16.
   uint64_t required=(UINT64_C(1) << count)-1U;
   if(version>=9U && version<11U) {
     // Older Instant profiles can retain Off values alongside an adjusted

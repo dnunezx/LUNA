@@ -347,7 +347,8 @@ static void recordChannelCover(float x, float y, float size, int cacheIdx,
 
 #endif
 
-void drawPSBBNCover(GSTEXTURE *cover, float x1, float y1, float size, int cacheIdx, int emphasis, int visibility, int z) {
+static void drawPSBBNCover(GSTEXTURE *cover, TargetPlatform platform, float x1, float y1,
+                           float size, int cacheIdx, int emphasis, int visibility, int z) {
   float x2 = x1 + size;
   float y2 = y1 + size;
   // GS texture modulation treats 0x80 as neutral. End the emphasis curve at
@@ -367,6 +368,10 @@ void drawPSBBNCover(GSTEXTURE *cover, float x1, float y1, float size, int cacheI
 #ifdef LUNA_CAMERA_ANIMATIONS
     recordChannelCover(x1, y1, size, cacheIdx, emphasis, visibility);
 #endif
+    const float corners[4][2] = {{x1, y1}, {x2, y1}, {x1, y2}, {x2, y2}};
+    uint64_t color = GS_SETREG_RGBA(red, green, blue, alpha);
+    if (drawCollectionFramedCover(cover, platform, corners, z, color))
+      return;
     gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
     gsGlobal->Test->ATST = 2;
     gsGlobal->Test->AREF = 0x80;
@@ -481,8 +486,8 @@ static void drawCollectionEntryFade(int entryProgress) {
 }
 
 #ifdef LUNA_CAMERA_ANIMATIONS
-static int drawCameraRevealAnchor(GSTEXTURE *destination, int cacheIdx,
-                                  float x, float y, float size) {
+static int drawCameraRevealAnchor(GSTEXTURE *destination, TargetPlatform platform,
+                                  int cacheIdx, float x, float y, float size) {
   GSTEXTURE *source = lunaCameraViewSource();
   if (!source) return 0;
   float rect[4];
@@ -514,12 +519,18 @@ static int drawCameraRevealAnchor(GSTEXTURE *destination, int cacheIdx,
     const float tilt = (1.0f - width) * (back ? -0.12f : 0.12f);
     const float leftHeight = rect[3] * 0.5f * (1.0f + tilt);
     const float rightHeight = rect[3] * 0.5f * (1.0f - tilt);
-    gsKit_prim_quad_texture(gsGlobal, face,
-        centerX - halfWidth, centerY - leftHeight, 0, 0,
-        centerX + halfWidth, centerY - rightHeight, face->Width - 1, 0,
-        centerX - halfWidth, centerY + leftHeight, 0, face->Height - 1,
-        centerX + halfWidth, centerY + rightHeight, face->Width - 1, face->Height - 1,
-        PSBBN_COVER_FOREGROUND_Z, GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x80));
+    const float corners[4][2] = {
+      {centerX - halfWidth, centerY - leftHeight}, {centerX + halfWidth, centerY - rightHeight},
+      {centerX - halfWidth, centerY + leftHeight}, {centerX + halfWidth, centerY + rightHeight}
+    };
+    const uint64_t color = GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x80);
+    if (!back || !drawCollectionFramedCover(face, platform, corners, PSBBN_COVER_FOREGROUND_Z, color))
+      gsKit_prim_quad_texture(gsGlobal, face,
+          corners[0][0], corners[0][1], 0, 0,
+          corners[1][0], corners[1][1], face->Width - 1, 0,
+          corners[2][0], corners[2][1], 0, face->Height - 1,
+          corners[3][0], corners[3][1], face->Width - 1, face->Height - 1,
+          PSBBN_COVER_FOREGROUND_Z, color);
   }
   gsGlobal->Test->ATST = alphaTest;
   gsGlobal->Test->AREF = alphaRef;
@@ -743,16 +754,18 @@ void drawPSBBNCollection(TargetList *titles, int selectedTitleIdx, GSTEXTURE **c
     if (entryFade)
       visibility = visibility * (250 + entryProgress * 750 / 1000) / 1000;
 
+    int targetIdx = lunaNavWrap(titles->total, selectedTitleIdx + cacheToDraw - PSBBN_COVER_CACHE_FOCUS);
+    TargetPlatform platform = getTargetByIdx(titles, targetIdx)->platform;
 #ifdef LUNA_CAMERA_ANIMATIONS
     if (lunaCameraViewActive()) {
       if (cacheToDraw == visualFocus &&
-          drawCameraRevealAnchor(covers[cacheToDraw], cacheToDraw, x1, y1, size))
+          drawCameraRevealAnchor(covers[cacheToDraw], platform, cacheToDraw, x1, y1, size))
         continue;
       lunaCameraViewNeighbor(focalCenterX, centerY, &x1, &y1, &size);
     }
 #endif
     if (x1 + size > 24.0f && x1 < (float)(gsGlobal->Width - keepoutArea))
-      drawPSBBNCover(covers[cacheToDraw], x1, y1, size, cacheToDraw, emphasis, visibility,
+      drawPSBBNCover(covers[cacheToDraw], platform, x1, y1, size, cacheToDraw, emphasis, visibility,
                      (cacheToDraw == foregroundCacheIdx) ? PSBBN_COVER_FOREGROUND_Z
                                                       : PSBBN_COVER_BACKGROUND_Z);
   }

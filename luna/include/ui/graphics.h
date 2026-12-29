@@ -34,6 +34,7 @@ int loadPNGTextureRGBA(GSGLOBAL *gsGlobal, GSTEXTURE *texture, const char *path)
 // Decodes a PNG into EE memory without uploading it to GS VRAM.
 int decodePNGTextureRGBA(GSGLOBAL *gsGlobal, GSTEXTURE *texture, const char *path);
 int decodePNGTextureForQuickPlay(GSTEXTURE *texture, const char *path);
+int decodeEmbeddedPNGTextureRGBA(GSTEXTURE *texture, const void *data, size_t size);
 // Library covers use aligned direct reads. Collections can cancel between chunks.
 int decodeCoverPNGTextureRGBA(GSGLOBAL *gsGlobal, GSTEXTURE *texture,
                               const char *path, const volatile int *cancelled);
@@ -172,6 +173,8 @@ int drawSmoothTextWindow(int x1, int y1, int x2, int y2, int z, float scale,
 typedef enum { COUNTER_GAME, COUNTER_PAGE } LibraryCounter;
 void drawLibraryCounter(int left, int top, int right, int z, LibraryCounter kind,
                         uint8_t alignment, float opacity, const char *text);
+void drawUnshadowedLibraryCounter(int left, int top, int right, int z, LibraryCounter kind,
+                                  uint8_t alignment, float opacity, const char *text);
 
 // Compact button labels and plain-text footer instructions.
 // Retains the caller's palette, alignment and opacity.

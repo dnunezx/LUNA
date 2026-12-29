@@ -60,8 +60,8 @@ static void counterPass(const NexusGlyph *glyphs, const char *text, int pen, flo
   }
 }
 
-void drawLibraryCounter(int left, int top, int right, int z, LibraryCounter kind,
-                        uint8_t alignment, float opacity, const char *text) {
+static void drawCounter(int left, int top, int right, int z, LibraryCounter kind,
+                        uint8_t alignment, float opacity, const char *text, int shadow) {
   if (opacity <= 0 || !*text || right <= left) return;
   const NexusGlyph *glyphs = counterGlyphs(kind);
   int width = 0;
@@ -70,7 +70,7 @@ void drawLibraryCounter(int left, int top, int right, int z, LibraryCounter kind
   int anchor = centered ? (left + right) * 32 : right * 64;
   int pen = anchor - (centered ? width / 2 : width);
   // Only compress runs that outgrow the assigned span. DejaVu extends a
-  // pixel to the left of its pen. Keep both passes on the same pitch.
+  // pixel to the left of its pen. The optional shadow uses the same pitch.
   int extent = (width + 63) / 64 + (activeUIFont == UI_FONT_DEJAVU ? 1 : 0);
   float sx = extent > right - left ? (right - left) / (float)extent : 1.f;
   // Keep the view's existing screen-space anchor and original line box.
@@ -88,8 +88,9 @@ void drawLibraryCounter(int left, int top, int right, int z, LibraryCounter kind
   fontPages[0]->Filter = GS_FILTER_LINEAR;
   gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
   beginFontDraw();
-  counterPass(glyphs, text, pen + 2 * 64, anchor / 64.f + 2, sx, baseline + 2 * sy, sy, v, z,
-              GS_SETREG_RGBA(0, 0, 0, alpha * 95 / 255));
+  if (shadow)
+    counterPass(glyphs, text, pen + 2 * 64, anchor / 64.f + 2, sx, baseline + 2 * sy, sy, v, z,
+                GS_SETREG_RGBA(0, 0, 0, alpha * 95 / 255));
   gsKit_set_primalpha(gsGlobal, GS_SETREG_ALPHA(0, 2, 0, 1, 128), 0);
   counterPass(glyphs, text, pen, anchor / 64.f, sx, baseline, sy, v, z, GS_SETREG_RGBA(100, 100, 100, alpha));
   fontPages[0]->Filter = filter;
@@ -97,4 +98,14 @@ void drawLibraryCounter(int left, int top, int right, int z, LibraryCounter kind
   gsGlobal->PrimAlphaEnable = enabled;
   *gsGlobal->Test = test;
   gsKit_set_test(gsGlobal, test.ATE ? GS_ATEST_ON : GS_ATEST_OFF);
+}
+
+void drawLibraryCounter(int left, int top, int right, int z, LibraryCounter kind,
+                        uint8_t alignment, float opacity, const char *text) {
+  drawCounter(left, top, right, z, kind, alignment, opacity, text, 1);
+}
+
+void drawUnshadowedLibraryCounter(int left, int top, int right, int z, LibraryCounter kind,
+                                  uint8_t alignment, float opacity, const char *text) {
+  drawCounter(left, top, right, z, kind, alignment, opacity, text, 0);
 }

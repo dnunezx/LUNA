@@ -45,6 +45,7 @@ typedef struct {
   LunaMenuCubes menuCubes;
   uint32_t themeBase; // Reset target only. Never overwrite individual settings at load.
   uint32_t menuAccent;
+  uint32_t collectionPs1Frame;
 } LunaAppearance;
 
 // Always fills settings, including legacy/default fallback on read errors.

@@ -15,6 +15,8 @@ void setClassicArtOverlap(int overlap);
 void setCollectionGameList(int enabled);
 int collectionGameListEnabled(void);
 void setCollectionCoverEcho(int enabled);
+void setCollectionPs1Frame(int enabled);
+void releaseCollectionPs1Frame(void);
 void releaseCollectionCornerArt(void);
 // titles is the active indexed list; flags use canonical Target.idx even in Favorites.
 void drawTitleList(TargetList *titles, int selectedTitleIdx, int maxTitlesPerPage,

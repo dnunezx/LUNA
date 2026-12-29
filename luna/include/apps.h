@@ -15,14 +15,14 @@ typedef struct {
   signed char wildcardUnits[LUNA_APP_LIMIT];
 } LunaAppDiscovery;
 void lunaAppsConfigure(const char *directory);
-int lunaAppsLauncherOnMmce(void);
 int lunaAppsLoad(LunaApps *apps,const LunaAppDiscovery *discovery);
 int lunaAppsSave(LunaApps *apps);
-// Discover OPL title.cfg files only for a first-run list; never modify them.
-int lunaAppsScan(LunaApps *apps,const char *directory,int memoryCard,LunaAppDiscovery *discovery);
+// Only discovery appends to the working list. Saving is a separate UI action.
+typedef enum { APP_SCAN_TITLES, APP_SCAN_CARD_ROOT, APP_SCAN_APPS, APP_SCAN_ELFS } LunaAppScanMode;
+int lunaAppsScan(LunaApps *apps,const char *directory,LunaAppScanMode mode,LunaAppDiscovery *discovery);
 // Import OPL's Name=device:/path.elf list. Returns 1 for a readable list, 0 if
 // unavailable, or a negative allocation/cancellation error.
-int lunaAppsImportOPL(LunaApps *apps,const char *path,const LunaAppDiscovery *discovery);
+int lunaAppsImportOPL(LunaApps *apps,const char *path,LunaAppDiscovery *discovery);
 int lunaAppsAdd(LunaApps *apps,const char *path,const char *name);
 int lunaAppsResolve(const char *path,char *result,size_t size);
 int lunaAppsStorePath(const char *path,char *result,size_t size);

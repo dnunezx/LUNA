@@ -424,6 +424,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
   int favoritesOnly = 0;
   int classicArtRequestedIdx = -1;
   int classicArtSubmittedIdx = -1;
+  uint32_t classicArtDueMs = 0;
   int classicEntryFirstFramePending = 0;
   Target *classicPrefetchCandidate = NULL;
   Target *classicPrefetchSubmitted = NULL;
@@ -484,6 +485,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
   setClassicArtOverlap(appearance.classicOverlap);
   setCollectionGameList(appearance.collectionGameList);
   setCollectionCoverEcho(appearance.collectionCoverEcho);
+  setCollectionPs1Frame(appearance.collectionPs1Frame);
 
   allFavoriteFlags = malloc((size_t)allTitles->total * sizeof(*allFavoriteFlags));
   if (!allFavoriteFlags) {
@@ -611,6 +613,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
         isDiscUninitialized = 1;
         classicArtRequestedIdx = selectedTitleIdx;
         classicArtSubmittedIdx = -1;
+        classicArtDueMs = uiNowMs() + CLASSIC_ART_SETTLE_MS;
       }
     }
 
@@ -628,7 +631,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
 
     if (view == UI_VIEW_CLASSIC && classicArtRequestedIdx == selectedTitleIdx &&
         classicArtSubmittedIdx != selectedTitleIdx && !classicEntryFirstFramePending &&
-        !classicNavHeld) {
+        !classicNavHeld && (int32_t)(uiNowMs() - classicArtDueMs) >= 0) {
       if (requestClassicArt(curTarget->device, curTarget->id) == 0) {
         classicArtSubmittedIdx = selectedTitleIdx;
       } else {
@@ -1445,6 +1448,7 @@ int uiLoop(TargetList *titles, Target *curTarget, UILibraryView view, int prepar
         classicDisplayedCoverAvailable = 0;
         classicDisplayedDiscAvailable = 0;
         classicArtRequestedIdx = selectedTitleIdx;
+        classicArtDueMs = uiNowMs();
         // Start decoding on entry; requestClassicArt keeps a matching prefetch.
         if (requestClassicArt(curTarget->device, curTarget->id) == 0)
           classicArtSubmittedIdx = selectedTitleIdx;

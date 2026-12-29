@@ -1270,6 +1270,10 @@ int decodePNGTextureRGBA(GSGLOBAL *gsGlobal, GSTEXTURE *texture, const char *pat
   return loadPNGTextureRGBAInternal(gsGlobal, texture, path, 0, 1, 1, NULL);
 }
 
+int decodeEmbeddedPNGTextureRGBA(GSTEXTURE *texture, const void *data, size_t size) {
+  return decodePngMemory(texture, data, size, PNG_GS_COVERAGE);
+}
+
 int decodePNGTextureForQuickPlay(GSTEXTURE *texture, const char *path) {
   return loadPNGTextureRGBAInternal(NULL, texture, path, 0, 0, 0, NULL);
 }

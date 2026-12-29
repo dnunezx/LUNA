@@ -366,8 +366,8 @@ void drawTitleList(TargetList *titles, int selectedTitleIdx, int maxTitlesPerPag
   libraryTabs(&tabs,frameNowMs,favoritesOnly,lunaText("List"),baseX,headerY,
               favoriteTextX,headerY,coverArtX1-12);
   snprintf(lineBuffer, 255, "%d/%d", curPage + 1, pageCount);
-  drawLibraryCounter(baseX, headerHeight - getFontLineHeight(), gsGlobal->Width - baseX, 3,
-                     COUNTER_PAGE, ALIGN_RIGHT, 1, lineBuffer);
+  drawUnshadowedLibraryCounter(baseX, headerHeight - getFontLineHeight(), gsGlobal->Width - baseX, 3,
+                               COUNTER_PAGE, ALIGN_RIGHT, 1, lineBuffer);
 
   // Draw title list
   const int listTextX = baseX + (1000 - listEntryProgress) * 64 / 1000;

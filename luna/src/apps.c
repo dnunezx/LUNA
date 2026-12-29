@@ -27,7 +27,7 @@ void lunaAppsConfigure(const char *directory) {
   // Relative ELF paths remain rooted at the launcher, even for DATA/apps.cfg.
   appConfigPrefix=launcherDataPrefix(appDirectory,"apps.cfg",".tmp");
 }
-int lunaAppsLauncherOnMmce(void) {
+static int lunaAppsLauncherOnMmce(void) {
   return !strncmp(appDirectory,"mmce0:",6) || !strncmp(appDirectory,"mmce1:",6);
 }
 static int appWildcard(const char *path,const char **device,const char **tail) {
@@ -220,7 +220,9 @@ static char *appTrim(char *text) {
   while(length && isspace((unsigned char)text[length-1]))text[--length]=0;
   return text;
 }
-int lunaAppsImportOPL(LunaApps *apps,const char *path,const LunaAppDiscovery *discovery) {
+static int appAlreadyListed(const LunaApps *apps,int count,const LunaApp *candidate,
+                            LunaAppDiscovery *discovery);
+int lunaAppsImportOPL(LunaApps *apps,const char *path,LunaAppDiscovery *discovery) {
   if(discovery->cancelled)return -ECANCELED;
   FILE *file=fopen(path,"rb");if(!file)return 0;
   const size_t capacity=PATH_MAX+LUNA_APP_NAME+16;
@@ -247,6 +249,15 @@ int lunaAppsImportOPL(LunaApps *apps,const char *path,const LunaAppDiscovery *di
     int duplicate=-1;
     for(int i=initial;i<apps->count;i++)
       if(!strcmp(apps->items[i].name,name)){duplicate=i;break;}
+    if(initial && appAlreadyListed(apps,initial,candidate,discovery)) {
+      // The last definition of an OPL name wins even when already saved.
+      if(duplicate>=0) {
+        memmove(&apps->items[duplicate],&apps->items[duplicate+1],
+                (apps->count-duplicate-1)*sizeof(LunaApp));
+        apps->count--;
+      }
+      continue;
+    }
     if(duplicate>=0)apps->items[duplicate]=*candidate;
     else apps->items[apps->count++]=*candidate;
   }
@@ -317,34 +328,63 @@ static int discoveredPathMatches(const char *stored,const char *candidatePath,
   }
   return *cachedUnit==candidateUnit+1;
 }
-int lunaAppsScan(LunaApps *apps,const char *directory,int memoryCard,LunaAppDiscovery *discovery) {
+static int appAlreadyListed(const LunaApps *apps,int count,const LunaApp *candidate,
+                            LunaAppDiscovery *discovery) {
+  char path[PATH_MAX+1];
+  const char *device,*tail;
+  int wildcard=appWildcard(candidate->elf,&device,&tail);
+  int resolved=!wildcard && !lunaAppsResolve(candidate->elf,path,sizeof(path));
+  signed char unit=0;
+  for(int i=0;i<count && !discovery->cancelled;i++) {
+    const LunaApp *stored=&apps->items[i];
+    if(strcmp(stored->argument,candidate->argument))continue;
+    if(!strcasecmp(stored->elf,candidate->elf))return 1;
+    if(resolved && discoveredPathMatches(stored->elf,path,&discovery->wildcardUnits[i],discovery))
+      return 1;
+    // A rescan may import an OPL wildcard for a previously added explicit path.
+    if(wildcard && !appWildcard(stored->elf,&device,&tail) &&
+        !lunaAppsResolve(stored->elf,path,sizeof(path)) &&
+        discoveredPathMatches(candidate->elf,path,&unit,discovery))return 1;
+  }
+  return 0;
+}
+int lunaAppsScan(LunaApps *apps,const char *directory,LunaAppScanMode mode,LunaAppDiscovery *discovery) {
   if(discovery->cancelled)return -ECANCELED;
-  if(!directory || !*directory || apps->hasConfig || apps->count>=LUNA_APP_LIMIT)return 0;
+  if(!directory || !*directory || apps->count>=LUNA_APP_LIMIT)return 0;
   DIR *scan=opendir(directory);if(!scan)return 0;
   LunaApp *candidate=malloc(sizeof(*candidate));
   if(!candidate){closedir(scan);return -ENOMEM;}
-  struct dirent *entry;int added=0;
+  struct dirent *entry;int initial=apps->count,error=0;
   while(!discovery->cancelled && apps->count<LUNA_APP_LIMIT && (entry=readdir(scan))) {
     if(!strcmp(entry->d_name,".") || !strcmp(entry->d_name,"..") ||
-        (memoryCard && !strchr(entry->d_name,'_')))continue;
+        (mode==APP_SCAN_CARD_ROOT && !strchr(entry->d_name,'_')))continue;
     char path[PATH_MAX+1];
     int length=snprintf(path,sizeof(path),"%s%s%s",directory,
         directory[strlen(directory)-1]=='/'?"":"/",entry->d_name);
-    if(length<0 || (size_t)length>=sizeof(path) || !readAppTitle(path,candidate,discovery))continue;
-    int duplicate=0;char candidatePath[PATH_MAX+1];
-    int resolvedCandidate=!lunaAppsResolve(candidate->elf,candidatePath,sizeof(candidatePath));
-    for(int i=0;i<apps->count;i++) {
-      if(strcmp(apps->items[i].argument,candidate->argument))continue;
-      if(!strcasecmp(apps->items[i].elf,candidate->elf) ||
-          (resolvedCandidate && discoveredPathMatches(apps->items[i].elf,candidatePath,
-                                &discovery->wildcardUnits[i],discovery))) {
-        duplicate=1;
-        break;
+    if(length<0 || (size_t)length>=sizeof(path))continue;
+    const char *ext=strrchr(entry->d_name,'.');
+    if((mode==APP_SCAN_APPS || mode==APP_SCAN_ELFS) && entry->d_type!=DT_DIR &&
+        ext && ext!=entry->d_name && !strcasecmp(ext,".elf")) {
+      memset(candidate,0,sizeof(*candidate));
+      if(lunaAppsStorePath(path,candidate->elf,sizeof(candidate->elf)))continue;
+      lunaAppSuggestName(path,candidate->name,sizeof(candidate->name));
+      if(!fieldValid(candidate->name,1))continue;
+    } else {
+      if(mode==APP_SCAN_ELFS || entry->d_type==DT_REG)continue;
+      if(!readAppTitle(path,candidate,discovery)) {
+        // Look only one level below APPS. A configured app owns its helpers.
+        if(mode==APP_SCAN_APPS) {
+          int result=lunaAppsScan(apps,path,APP_SCAN_ELFS,discovery);
+          if(result<0){error=result;break;}
+        }
+        continue;
       }
     }
-    if(!duplicate && !discovery->cancelled){apps->items[apps->count++]=*candidate;added++;}
+    if(!appAlreadyListed(apps,apps->count,candidate,discovery) && !discovery->cancelled)
+      apps->items[apps->count++]=*candidate;
   }
-  free(candidate);closedir(scan);return discovery->cancelled?-ECANCELED:added;
+  free(candidate);closedir(scan);
+  return discovery->cancelled?-ECANCELED:error?error:apps->count-initial;
 }
 void lunaAppSuggestName(const char *path,char *name,size_t size) {
   const char *base=strrchr(path,'/');base=base?base+1:path;
@@ -364,7 +404,19 @@ void lunaAppSuggestName(const char *path,char *name,size_t size) {
 int lunaAppsAdd(LunaApps *apps,const char *path,const char *name) {
   if(!fieldValid(name,1) || strlen(name)>LUNA_APP_NAME)return -EINVAL;
   char stored[PATH_MAX+1];int error=lunaAppsStorePath(path,stored,sizeof(stored));if(error)return error;
-  for(int i=0;i<apps->count;i++)if(!strcmp(apps->items[i].elf,stored))return -EEXIST;
+  for(int i=0;i<apps->count;i++) {
+    LunaApp *found=&apps->items[i];
+    if(strcmp(found->elf,stored))continue;
+    if(apps->hasConfig)return -EEXIST;
+    // First-run discovery may have found the selected ELF before Add to Apps.
+    // Persist the user's name without losing the discovered launch argument.
+    char original[LUNA_APP_NAME+1];
+    strcpy(original,found->name);
+    strcpy(found->name,name);
+    error=lunaAppsSave(apps);
+    if(error)strcpy(found->name,original);
+    return error;
+  }
   if(apps->count>=LUNA_APP_LIMIT)return -ENOSPC;
   LunaApp *app=&apps->items[apps->count];memset(app,0,sizeof(*app));
   strcpy(app->name,name);strcpy(app->elf,stored);apps->count++;

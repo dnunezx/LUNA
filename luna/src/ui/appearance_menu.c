@@ -23,6 +23,10 @@
 
 enum { AP_THEMES,AP_BACKGROUND,AP_INTERFACE,AP_CUBES,AP_START,AP_VIEWS,AP_MOTION,AP_CATEGORY_COUNT };
 enum { AP_GLASS,AP_FONT,AP_ACCENT,AP_INTERFACE_COUNT };
+enum {
+  AP_VIEW_LAYOUT = 1 + UI_VIEW_COUNT, AP_VIEW_PS1_CASE, AP_VIEW_PS1_FRAME,
+  AP_VIEW_GAME_LIST, AP_VIEW_COVER_ECHO, AP_VIEW_ROW_COUNT
+};
 enum { AP_RING,AP_EXTERIOR,AP_INTERIOR,AP_RING_RESET,AP_RING_COUNT };
 enum { AP_CUBE_COLOR,AP_CUBE_FINISH,AP_CUBE_GLOW,AP_CUBE_MOTION,AP_CUBE_RESET,AP_CUBE_ROW_COUNT };
 static const char *const categories[AP_CATEGORY_COUNT]={
@@ -181,6 +185,7 @@ static int appearancePreview(AppearanceEditor *s,const LunaAppearance *a) {
   setClassicArtOverlap(a->classicOverlap);setPs1CaseStyle((Ps1CaseStyle)a->ps1CaseStyle);
   setCollectionGameList(a->collectionGameList);ambientSetEnabled(a->ambientSound);
   setCollectionCoverEcho(a->collectionCoverEcho);
+  setCollectionPs1Frame(a->collectionPs1Frame);
   lunaAnimationApply(&a->animations,uiNowMs());
   if(a->orbsTheme!=old->orbsTheme)setAmbientOrbsTheme((AmbientOrbsTheme)a->orbsTheme,uiNowMs());
   if(a->orbShapes!=old->orbShapes)setAmbientOrbsShapes(a->orbShapes,uiNowMs());
@@ -212,7 +217,7 @@ static const char *appearanceHubDescription(void *context,int row) {
 static int appearanceRowCount(AppearanceEditor *s) {
   if(s->category==AP_MOTION)return s->animationEditor?AP_ANIM_ROWS:AP_MOTION_COUNT;
   if(s->category==AP_THEMES)return 2;
-  if(s->category==AP_VIEWS)return 1+UI_VIEW_COUNT+4;
+  if(s->category==AP_VIEWS)return AP_VIEW_ROW_COUNT;
   if(s->category==AP_INTERFACE)return AP_INTERFACE_COUNT;
   if(s->category==AP_CUBES)return AP_CUBE_ROW_COUNT;
   if(s->category==AP_START)return AP_RING_COUNT;
@@ -231,9 +236,9 @@ static const char *appearanceRowLabel(void *context,int row) {
     case AP_START:return (const char *const[]){"Ring color","Exterior glow","Interior glow","Reset colors"}[row];
     case AP_VIEWS:
       if(!row)return "Startup view";
-      row--;
-      if(row<UI_VIEW_COUNT)return lunaNavViewLabel(lunaViewCycleOrder[row]);
-      return (const char *const[]){"Cover and disc layout","PS1 case style","Collections game list","Collections cover echo"}[row-UI_VIEW_COUNT];
+      if(row<AP_VIEW_LAYOUT)return lunaNavViewLabel(lunaViewCycleOrder[row-1]);
+      return (const char *const[]){"Cover and disc layout","PS1 case style","PS1 game frame",
+                                 "Collections game list","Collections cover echo"}[row-AP_VIEW_LAYOUT];
     case AP_BACKGROUND:
       if(!row)return "Background";
       row--;
@@ -267,11 +272,11 @@ static const char *appearanceRowValue(void *context,int row) {
         row==AP_RING?a->ringColor:row==AP_EXTERIOR?a->ringEffectsColor:a->ringOrbInteriorColor];
     case AP_VIEWS:
       if(!row)return lunaNavViewLabel(enabledStartupView(s->startupView,a->enabledViews));
-      row--;
-      if(row<UI_VIEW_COUNT)value=(a->enabledViews>>lunaViewCycleOrder[row])&1;
-      else if(row==UI_VIEW_COUNT)return a->classicOverlap?"Overlap":"Separate";
-      else if(row==UI_VIEW_COUNT+1)return a->ps1CaseStyle==PS1_CASE_SQUARE?"Square":"Tall";
-      else if(row==UI_VIEW_COUNT+2)value=a->collectionGameList;
+      if(row<AP_VIEW_LAYOUT)value=(a->enabledViews>>lunaViewCycleOrder[row-1])&1;
+      else if(row==AP_VIEW_LAYOUT)return a->classicOverlap?"Overlap":"Separate";
+      else if(row==AP_VIEW_PS1_CASE)return a->ps1CaseStyle==PS1_CASE_SQUARE?"Square":"Tall";
+      else if(row==AP_VIEW_PS1_FRAME)value=a->collectionPs1Frame;
+      else if(row==AP_VIEW_GAME_LIST)value=a->collectionGameList;
       else value=a->collectionCoverEcho;
       break;
     case AP_BACKGROUND:
@@ -299,7 +304,9 @@ static const char *appearanceRowDescription(void *context,int row) {
   if(s->message)return s->message;
   if(s->category==AP_MOTION)return appearanceAnimationDescription(s,row);
   if(s->category==AP_VIEWS&&!row)return "Choose the enabled library view LUNA opens at startup.";
-  if(s->category==AP_VIEWS&&row==UI_VIEW_COUNT+4)
+  if(s->category==AP_VIEWS&&row==AP_VIEW_PS1_FRAME)
+    return "Show Nexus jewel cases on PS1 covers in Collections and Collections V2.";
+  if(s->category==AP_VIEWS&&row==AP_VIEW_COVER_ECHO)
     return "Show a blurred copy of the selected cover behind Collections. Off by default.";
   if(s->category==AP_THEMES)return row?
     "Press X to restore the listed theme, including cube colors, finish and glow.":
@@ -397,14 +404,14 @@ static void appearanceAdjust(void *context,int row,int direction) {
         else {s->startupView=next;s->savedAt=uiNowMs();}
         return;
       }
-      row--;
-      if(row<UI_VIEW_COUNT) {
-        uint32_t bit=1U<<lunaViewCycleOrder[row];
+      if(row<AP_VIEW_LAYOUT) {
+        uint32_t bit=1U<<lunaViewCycleOrder[row-1];
         if(candidate.enabledViews==bit) {s->message="Keep at least one library view enabled.";return;}
         candidate.enabledViews^=bit;
-      } else if(row==UI_VIEW_COUNT)candidate.classicOverlap^=1;
-      else if(row==UI_VIEW_COUNT+1)candidate.ps1CaseStyle^=1;
-      else if(row==UI_VIEW_COUNT+2)candidate.collectionGameList^=1;
+      } else if(row==AP_VIEW_LAYOUT)candidate.classicOverlap^=1;
+      else if(row==AP_VIEW_PS1_CASE)candidate.ps1CaseStyle^=1;
+      else if(row==AP_VIEW_PS1_FRAME)candidate.collectionPs1Frame^=1;
+      else if(row==AP_VIEW_GAME_LIST)candidate.collectionGameList^=1;
       else candidate.collectionCoverEcho^=1;
       break;
     case AP_BACKGROUND:
