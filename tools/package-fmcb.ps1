@@ -128,7 +128,7 @@ $packageReadmeText = $packageReadmeText.Replace('<img src="assets/luna-poster.pn
 $packageInstallation = @'
 ## Installation
 
-See the [LUNA installation and upgrade guide](https://github.com/dnunezx/LUNA/blob/main/tools/package/INSTALL.txt).
+[https://github.com/dnunezx/LUNA/](https://github.com/dnunezx/LUNA/)
 
 '@
 $packageReadmeText = [regex]::Replace(
