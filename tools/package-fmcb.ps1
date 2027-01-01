@@ -46,6 +46,9 @@ $appFiles = [ordered]@{
     'luna.elf' = $launcher
     'luna.yaml' = $launcherConfig
     'AUDIO/ambient.adp' = $ambientAsset
+    'PSBBN-Nexus/space_layer1.tm2' = (Join-Path $workspace 'luna/assets/nexus-wallpaper/space_layer1.tm2')
+    'PSBBN-Nexus/space_layer3.tm2' = (Join-Path $workspace 'luna/assets/nexus-wallpaper/space_layer3.tm2')
+    'PSBBN-Nexus/cloud_pattern_0000.raw' = (Join-Path $workspace 'luna/assets/nexus-wallpaper/cloud_pattern_0000.raw')
 }
 foreach ($core in $coreRuntimeFiles.Keys) {
     foreach ($name in $coreRuntimeFiles[$core]) {

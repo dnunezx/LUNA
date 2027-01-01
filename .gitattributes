@@ -14,4 +14,6 @@ Makefile text eol=lf
 *.md text eol=lf
 *.ps1 text eol=crlf
 *.png binary
+luna/assets/nexus-wallpaper/*.tm2 binary
+luna/assets/nexus-wallpaper/cloud_pattern_0000.raw binary
 

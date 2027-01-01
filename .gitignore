@@ -42,6 +42,7 @@ backups/
 hdd/
 tools/pcsx2*/
 *.raw
+!/luna/assets/nexus-wallpaper/cloud_pattern_0000.raw
 *.iso
 *.bin
 *.log

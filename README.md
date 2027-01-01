@@ -276,3 +276,7 @@ Thank you to all LUNA beta testers and the wider PS2 homebrew community.
 See [AUTHORS.md](https://github.com/dnunezx/LUNA/blob/main/AUTHORS.md), [UPSTREAM.md](https://github.com/dnunezx/LUNA/blob/main/UPSTREAM.md), the preserved licenses in [LICENSES](https://github.com/dnunezx/LUNA/tree/main/LICENSES), and individual dependency notices for further attribution and source lineage.
 
 Games, Sony firmware, and proprietary POPS runtime files are not distributed in this source repository.
+
+### PSBBN-Nexus wallpaper
+
+Sony Interactive Entertainment has no affiliation with or endorsement of LUNA. PlayStation, PlayStation 2, and PlayStation Broadband Navigator are trademarks of their respective owners.
