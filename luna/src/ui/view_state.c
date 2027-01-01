@@ -257,7 +257,7 @@ void loadLegacyAppearance(Target *target, LunaAppearance *settings) {
 
   settings->themeBase = LUNA_THEME_UNSET;
   settings->menuAccent = LUNA_ACCENT_CLASSIC;
-  settings->menuCubes = (LunaMenuCubes){0};
+  settings->menuCubes = (LunaMenuCubes){.motion = LUNA_CUBE_MOTION_NEXUS};
   settings->neoSpeed = NEO_SPEED_NORMAL;
   settings->neoDensity = NEO_DENSITY_NORMAL;
   settings->neoColor = NEO_COLOR_GREEN;

@@ -301,6 +301,7 @@ static int readRecord(const char *path, AppearanceRecord *record) {
   record->settings.neoDensity=NEO_DENSITY_NORMAL;
   record->settings.neoColor=NEO_COLOR_GREEN;
   record->settings.menuAccent=LUNA_ACCENT_CLASSIC;
+  record->settings.menuCubes.motion=LUNA_CUBE_MOTION_NEXUS;
   char *line = lineEnd + 1;
   lineEnd = strchr(line, '\n');
   if (!lineEnd) return -EINVAL;
@@ -327,7 +328,7 @@ static int readRecord(const char *path, AppearanceRecord *record) {
   unsigned count=FIELD_COUNT-(version<9U?29:0)-(version<8U?1:0)-(version<7U?3:0)-(version<6U?1:0)-(version<5U?1:0)-(version==1U?3:version==2U?2:0);
   if(version<12U) count-=3;
   if(version<13U) count--;
-  if(version<14U) count--; // Earlier saves use Original motion.
+  if(version<14U) count--; // Earlier saves have no cube motion setting.
   if(version<15U) count--; // Earlier saves use Classic Blue.
   if(version<16U) count--; // The PS1 frame setting was added in version 16.
   uint64_t required=(UINT64_C(1) << count)-1U;

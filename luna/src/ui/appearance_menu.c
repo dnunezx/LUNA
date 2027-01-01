@@ -384,7 +384,7 @@ static void appearanceAdjust(void *context,int row,int direction) {
         case AP_CUBE_FINISH:cubes->finish=(cubes->finish+LUNA_CUBE_FINISH_COUNT+direction)%LUNA_CUBE_FINISH_COUNT;break;
         case AP_CUBE_GLOW:cubes->glow=(cubes->glow+LUNA_CUBE_GLOW_COUNT+direction)%LUNA_CUBE_GLOW_COUNT;break;
         case AP_CUBE_MOTION:cubes->motion=(cubes->motion+LUNA_CUBE_MOTION_COUNT+direction)%LUNA_CUBE_MOTION_COUNT;break;
-        case AP_CUBE_RESET:*cubes=(LunaMenuCubes){0};break;
+        case AP_CUBE_RESET:*cubes=(LunaMenuCubes){.motion=LUNA_CUBE_MOTION_NEXUS};break;
       }
       break;
     }
