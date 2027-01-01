@@ -133,7 +133,7 @@ PromptBar uiLibraryPrompts(int canLaunch) {
 
 static void drawLibraryFooter(int canLaunch) {
   drawPromptBar(20, gsGlobal->Height - footerHeight + 8,
-                gsGlobal->Width - 20, gsGlobal->Height, 8, FooterTextColor,
+                gsGlobal->Width - 20, gsGlobal->Height, 8, FooterButtonColor,
                 uiLibraryPrompts(canLaunch));
 }
 

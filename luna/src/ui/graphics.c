@@ -417,12 +417,13 @@ int drawPromptTextWindow(int x1, int y1, int x2, int y2, int z,
   return drawSmoothTextWindow(x1, y1, x2, y2, z, footerScale, color, alignment, text);
 }
 
-static void drawFooterIcon(int x, int top, int bottom, int z, IconType icon, float opacity) {
-  // Half-strength RGB keeps the button hues and leaves transition alpha intact.
+static void drawFooterIcon(int x, int top, int bottom, int z, IconType icon,
+                           uint64_t labelColor, float opacity) {
   float y = (top + bottom - ICONS[icon].height * footerScale) * .5f;
   int filter = icons->Filter;
   icons->Filter = GS_FILTER_LINEAR;
-  drawIconScaledOpacity(x, y, z, GS_SETREG_RGBA(0x40, 0x40, 0x40, 0x80), icon, footerScale, opacity);
+  uint64_t modulation = labelColor == FooterButtonColor ? FooterButtonColor : FooterTextColor;
+  drawIconScaledOpacity(x, y, z, modulation, icon, footerScale, opacity);
   icons->Filter = filter;
 }
 
@@ -442,7 +443,8 @@ void drawPromptBar(int left, int top, int right, int bottom, int z,
   footerBounds(&left, &right);
   if (bar.note != NULL) {
     int noteRight = bar.count > 0 ? left + (right - left) / 2 : right;
-    drawPromptTextWindow(left, top, noteRight - footerGap(), bottom, z, labelColor,
+    uint64_t noteColor = labelColor == FooterButtonColor ? FooterTextColor : labelColor;
+    drawPromptTextWindow(left, top, noteRight - footerGap(), bottom, z, noteColor,
                    bar.count > 0 ? ALIGN_VCENTER : ALIGN_CENTER, bar.note);
     if (bar.count == 0)
       return;
@@ -457,7 +459,7 @@ void drawPromptBar(int left, int top, int right, int bottom, int z,
       continue;
     int slotRight = i == bar.count - 1 ? right : left + (i + 1) * slot;
     int x = promptLeft(left, right, bar, i);
-    drawFooterIcon(x, top, bottom, z, prompt->icon, 1);
+    drawFooterIcon(x, top, bottom, z, prompt->icon, labelColor, 1);
     drawPromptTextWindow(x + footerIconAdvance(prompt->icon), top, slotRight - 2,
                    bottom, z, labelColor, ALIGN_VCENTER, prompt->label);
   }
@@ -474,7 +476,7 @@ static void drawPromptTransitionItem(int x,int top,int right,int bottom,int z,
                                      const ButtonPrompt *to,float progress,float opacity) {
   if(opacity<=0)return;
   const ButtonPrompt *button=to?to:from;
-  drawFooterIcon(x, top, bottom, z, button->icon, opacity);
+  drawFooterIcon(x, top, bottom, z, button->icon, color, opacity);
   int textX=x+footerIconAdvance(button->icon);
   if(from && to && strcmp(from->label,to->label)) {
     drawPromptTextWindow(textX,top,right,bottom,z,fadeColor(color,opacity*(1-progress)),
@@ -562,14 +564,15 @@ void drawMenuPromptBar(MenuPromptTransition *state,int left,int top,int right,
   footerBounds(&left,&right);
   int fromLeft=from.note&&from.count?left+(right-left)/2:left;
   int toLeft=to.note&&to.count?left+(right-left)/2:left;
+  uint64_t noteColor=color==FooterButtonColor?FooterTextColor:color;
   if(from.note&&to.note&&!strcmp(from.note,to.note))
-    drawPromptTextWindow(left,top,to.count?toLeft-footerGap():right,bottom,z,fadeColor(color,opacity),
+    drawPromptTextWindow(left,top,to.count?toLeft-footerGap():right,bottom,z,fadeColor(noteColor,opacity),
                    to.count?ALIGN_VCENTER:ALIGN_CENTER,to.note);
   else {
     if(from.note)drawPromptTextWindow(left,top,from.count?fromLeft-footerGap():right,bottom,z,
-        fadeColor(color,opacity*(1-progress)),from.count?ALIGN_VCENTER:ALIGN_CENTER,from.note);
+        fadeColor(noteColor,opacity*(1-progress)),from.count?ALIGN_VCENTER:ALIGN_CENTER,from.note);
     if(to.note)drawPromptTextWindow(left,top,to.count?toLeft-footerGap():right,bottom,z,
-        fadeColor(color,opacity*progress),to.count?ALIGN_VCENTER:ALIGN_CENTER,to.note);
+        fadeColor(noteColor,opacity*progress),to.count?ALIGN_VCENTER:ALIGN_CENTER,to.note);
   }
   for(int i=0;i<from.count;i++) {
     const ButtonPrompt *source=&from.items[i];if(!source->label)continue;

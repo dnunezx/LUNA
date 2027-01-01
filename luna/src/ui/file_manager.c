@@ -366,7 +366,7 @@ static void drawBrowserPageFooter(PromptBar footer) {
   }
   footer.items=prompts;footer.count=count;
   drawMenuPromptBar(&fileFooterTransitions[0],20,gsGlobal->Height-footerHeight+8,
-      gsGlobal->Width-20,gsGlobal->Height,8,FooterTextColor,footer,1);
+      gsGlobal->Width-20,gsGlobal->Height,8,FooterButtonColor,footer,1);
 }
 
 static void drawBrowserFrameSelected(const char *heading, const char *path,
@@ -440,7 +440,7 @@ static void drawBrowserFrameSelected(const char *heading, const char *path,
   drawTextWindow(left + 18, listBottom, right, gsGlobal->Height - footerHeight,
                  0, HeaderTextColor, ALIGN_LEFT, status);
   drawMenuPromptBar(&fileFooterTransitions[0],left + 18, gsGlobal->Height - footerHeight, right,
-                    gsGlobal->Height, 0, FooterTextColor, footer,1);
+                    gsGlobal->Height, 0, FooterButtonColor, footer,1);
   presentBrowserFrame();
 }
 
@@ -837,7 +837,7 @@ static int editBrowserText(const char *title, char *name, size_t capacity,
     PromptBar done = PROMPT_TWO(ICON_START, lunaText("Save"), ICON_CIRCLE, lunaText("Cancel"));
     if (browserPageSection)
       drawPromptBar(20, gsGlobal->Height - footerHeight + 8, gsGlobal->Width - 20,
-                    gsGlobal->Height, 8, FooterTextColor, done);
+                    gsGlobal->Height, 8, FooterButtonColor, done);
     else
       drawPromptBar(left + 14, bottom - line - 12, right - 14,
                     bottom - 8, 14, FooterTextColor, done);
@@ -2418,7 +2418,7 @@ static void viewTextFile(const char *path, char *status, size_t statusSize) {
         {ICON_DPAD, lunaText("Scroll")}, {ICON_L1, lunaText("Page up")},
         {ICON_R1, lunaText("Page down")}, {ICON_CIRCLE, lunaText("Back")}};
     drawMenuPromptBar(&fileFooterTransitions[3],left + 8, gsGlobal->Height - footerHeight, right - 8,
-        gsGlobal->Height - 8, 0, FooterTextColor, (PromptBar){NULL, controls, 4},1);
+        gsGlobal->Height - 8, 0, FooterButtonColor, (PromptBar){NULL, controls, 4},1);
     presentBrowserFrame();
     int input = fileMenuInput(&scrolling);
     if (input & (PAD_CIRCLE | PAD_TRIANGLE)) break;
@@ -3051,7 +3051,7 @@ static void uiAboutLunaLoop(void) {
         {ICON_CROSS, lunaText(finished ? "Replay" : paused ? "Resume" : "Pause")}};
     const int center = gsGlobal->Width / 2;
     drawPromptBar(center-160, gsGlobal->Height-footerHeight+8, center+160,
-                  gsGlobal->Height, 6, FooterTextColor, (PromptBar){NULL,actions,2});
+                  gsGlobal->Height, 6, FooterButtonColor, (PromptBar){NULL,actions,2});
     presentBrowserFrame();
   }
   closeLunaCredits();

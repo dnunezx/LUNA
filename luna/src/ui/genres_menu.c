@@ -228,7 +228,7 @@ footer:
   if(!empty)browse[count++]=(ButtonPrompt){ICON_TRIANGLE,lunaText("Assign")};
   browse[count++]=(ButtonPrompt){ICON_CIRCLE,lunaText(m->inGames?"Genres":"Back")};
   drawPromptBar(20,gsGlobal->Height-footerHeight+8,gsGlobal->Width-20,gsGlobal->Height,
-      8,FooterTextColor,(PromptBar){NULL,browse,count});
+      8,FooterButtonColor,(PromptBar){NULL,browse,count});
 present:
   gsKit_set_test(gsGlobal,GS_ZTEST_ON);
   gsKit_queue_exec(gsGlobal);gsKit_finish();gsKit_sync_flip(gsGlobal);usleep(1000);

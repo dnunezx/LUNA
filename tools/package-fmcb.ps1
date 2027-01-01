@@ -31,8 +31,6 @@ $launcher = Join-Path $dist $launcherName
 $launcherConfig = Join-Path $workspace 'luna/examples/luna.yaml'
 $ambientAsset = Join-Path $workspace 'luna/assets/ambient.adp'
 $ambientInstructions = Join-Path $PSScriptRoot 'ambient-music-addon.txt'
-$installGuide = Join-Path $PSScriptRoot 'package/INSTALL.txt'
-$changeLog = Join-Path $PSScriptRoot 'package/CHANGELOG.txt'
 $neutrinoRoot = Join-Path $workspace 'neutrino/ee/loader'
 $oplPayloadRoot = Join-Path $workspace 'build-opl-core'
 . (Join-Path $PSScriptRoot 'opl-runtime-files.ps1')
@@ -54,7 +52,7 @@ foreach ($core in $coreRuntimeFiles.Keys) {
         $appFiles.Add("CORES/$core/$name", (Join-Path $coreRoots[$core] $name))
     }
 }
-$required = @($packageReadme, $ambientInstructions, $installGuide, $changeLog) + @($appFiles.Values)
+$required = @($packageReadme, $ambientInstructions) + @($appFiles.Values)
 $required += @('luna.elf', 'psxcore-build.txt', 'psxcore-build.sha256', 'luna_core_layout.h',
     'luna-core-layout.sha256', 'CMakeCache.txt' | ForEach-Object { Join-Path $PsxcoreBuildDirectory $_ })
 
@@ -123,17 +121,14 @@ foreach ($item in $appFiles.GetEnumerator()) {
     [IO.Directory]::CreateDirectory((Split-Path -Parent $destination)) | Out-Null
     Copy-Item -LiteralPath $item.Value -Destination $destination
 }
-Copy-Item -LiteralPath $installGuide, $changeLog -Destination $package
-
-# Keep the library guide and credits. The ZIP has its own installation guide
-# and does not ship the repository's poster image.
+# Keep the library guide and credits in the packaged README.
 $packageReadmeText = [IO.File]::ReadAllText($packageReadme)
 $title = if ($Version) { "LUNA $Version" } elseif ($LocalTest) { "LUNA local test $LocalTest" } else { 'LUNA' }
 $packageReadmeText = $packageReadmeText.Replace('<img src="assets/luna-poster.png" alt="LUNA logo" width="700">', "<strong>$title</strong>")
 $packageInstallation = @'
 ## Installation
 
-See [INSTALL.txt](INSTALL.txt) for fresh installs and upgrades, and [CHANGELOG.txt](CHANGELOG.txt) for changes.
+See the [LUNA installation and upgrade guide](https://github.com/dnunezx/LUNA/blob/main/tools/package/INSTALL.txt).
 
 '@
 $packageReadmeText = [regex]::Replace(

@@ -19,6 +19,7 @@ static const uint64_t ColorHighlight = GS_SETREG_RGBA(0x12, 0x35, 0x5D, 0x80);
 
 static const uint64_t FontMainColor = ColorGrey;
 // White font texels reach full brightness at 0x80 on the GS.
+static const uint64_t FooterButtonColor = GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x80);
 static const uint64_t FooterTextColor = GS_SETREG_RGBA(0x40, 0x40, 0x40, 0x80);
 static const uint64_t BGColor = ColorBlack;
 static const uint64_t HeaderTextColor = GS_SETREG_RGBA(0x74, 0x98, 0xC8, 0x80);

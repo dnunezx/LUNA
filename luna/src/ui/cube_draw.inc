@@ -14,7 +14,7 @@ void uiCubeSubmenuFooterDraw(const PromptBar *bar,float opacity) {
       cubeFooterDesired.items[i]=(ButtonPrompt){bar->items[i].icon,cubeFooterDesired.labels[i]};
     }
   } else drawMenuPromptBar(&cubeFooterTransition,(int)cubeSX(32),gsGlobal->Height-footerHeight+8,
-      (int)cubeSX(608),gsGlobal->Height,7,FooterTextColor,*bar,opacity);
+      (int)cubeSX(608),gsGlobal->Height,7,FooterButtonColor,*bar,opacity);
 }
 static void cubeMenuTextScaled(int left,int top,int right,int z,float scale,uint64_t color,
                                const char *text,int rightAligned) {
@@ -88,7 +88,7 @@ void uiCubeOptionsFooterDraw(const char *action,float opacity) {
   ButtonPrompt prompts[]={{ICON_CIRCLE,lunaText("Back")},{ICON_CROSS,lunaText(action)}};
   PromptBar bar={NULL,prompts,2};
   drawPromptBarTransition(20,gsGlobal->Height-footerHeight+8,gsGlobal->Width-20,gsGlobal->Height,
-      8,FooterTextColor,bar,bar,1,opacity);
+      8,FooterButtonColor,bar,bar,1,opacity);
 }
 void uiCubeOptionsFooterTransitionDraw(float libraryProgress,float pageProgress) {
   ButtonPrompt hub[]={{ICON_CIRCLE,lunaText("Back")},{ICON_CROSS,lunaText("Open")}};
@@ -99,7 +99,7 @@ void uiCubeOptionsFooterTransitionDraw(float libraryProgress,float pageProgress)
     from=to;to=(PromptBar){NULL,page,2};progress=pageProgress;
   }
   drawPromptBarTransition(20,gsGlobal->Height-footerHeight+8,gsGlobal->Width-20,gsGlobal->Height,
-      8,FooterTextColor,from,to,progress,1);
+      8,FooterButtonColor,from,to,progress,1);
 }
 void uiCubeSubmenuFocusDraw(int left,int top,int right,int bottom,float opacity) {
   gsKit_prim_sprite(gsGlobal,left,top,right,bottom,6,
@@ -401,7 +401,7 @@ static int cubeDraw(CubeMenu *m,const char *status,int confirming,const LunaCube
     if(opacity>0)submenu->draw(submenu->context,opacity);
   }
   if(cubeFooterCollect)drawMenuPromptBar(&cubeFooterTransition,(int)cubeSX(32),gsGlobal->Height-footerHeight+8,
-      (int)cubeSX(608),gsGlobal->Height,7,FooterTextColor,
+      (int)cubeSX(608),gsGlobal->Height,7,FooterButtonColor,
       (PromptBar){NULL,cubeFooterDesired.items,cubeFooterDesired.count},overall);
   cubeFooterCollect=0;
   // One footer owns the whole handoff, independent of the scene's text fades.

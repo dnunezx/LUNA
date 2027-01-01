@@ -80,7 +80,7 @@ static void displayMessage(const char *title, const char *detail,
   const ButtonPrompt prompts[] = {{ICON_CROSS,lunaText(confirmation ? "Keep" : "Continue")},
       {ICON_CIRCLE,lunaText("Revert")}};
   drawPromptBar(32,gsGlobal->Height-line*3,gsGlobal->Width-32,gsGlobal->Height,6,
-                FooterTextColor,(PromptBar){NULL,prompts,confirmation ? 2 : 1});
+                FooterButtonColor,(PromptBar){NULL,prompts,confirmation ? 2 : 1});
   gsKit_queue_exec(gsGlobal);
   gsKit_finish();
   gsKit_sync_flip(gsGlobal);

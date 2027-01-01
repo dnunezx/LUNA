@@ -162,7 +162,7 @@ static void ringDraw(RingMenu *menu,int hasLibrary,const char *status) {
   ButtonPrompt prompts[]={{ICON_CROSS,lunaText("Open")},{ICON_CIRCLE,lunaText("Back")}};
   int promptCount=hasLibrary?2:ringCanOpen(menu->selected,hasLibrary)?1:0;
   drawMenuPromptBar(&footerTransition,(int)ringSX(100),(int)ringSY(413),(int)ringSX(540),(int)ringSY(442),4,
-      FooterTextColor,(PromptBar){NULL,prompts,promptCount},menu->closing?1-ringClamp(menu->exit/2000):ringClamp(menu->entry/600));
+      FooterButtonColor,(PromptBar){NULL,prompts,promptCount},menu->closing?1-ringClamp(menu->exit/2000):ringClamp(menu->entry/600));
   gsKit_set_primalpha(gsGlobal,savedBlend,savedPabe); gsGlobal->PrimAlphaEnable=savedAlpha;
   *gsGlobal->Test=savedTest; gsKit_set_test(gsGlobal,GS_ZTEST_ON);
   setAuthoredTextLayout(previousTextLayout);
