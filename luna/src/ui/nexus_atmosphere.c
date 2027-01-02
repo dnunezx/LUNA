@@ -1,16 +1,15 @@
 /* Original LUNA renderer: Danny Nunez (dnunezx) 2026.
  * Scene architecture informed by the PSBBN-Nexus CommonBG research.
- * The separately supplied Sony PSBBN TIM2 artwork retains its ownership;
- * do not embed the artwork or the original signed controller in LUNA.
+ * The supplied Sony PSBBN artwork retains its original ownership.
+ * The original signed controller is not included.
  */
 #include "ui/nexus_atmosphere.h"
 #include "ui/graphics.h"
-#include "core_paths.h"
 #include "common.h"
 #include <dmaKit.h>
 #include <malloc.h>
 #include <math.h>
-#include <stdio.h>
+#include <zlib.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -41,59 +40,57 @@ static float smooth(float t) { t=clamp(t,0,1);return t*t*(3-2*t); }
 static uint32_t little32(const unsigned char *p) {
   return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);
 }
-static unsigned little16(const unsigned char *p) { return p[0]|(p[1]<<8); }
+extern const unsigned char nexusAtmosphereBin[], nexusAtmosphereBinEnd[];
 
-/* Accept only the bounded single-picture, linear 4-bit TIM2 format used by
- * the supplied original layers. Indexed pixels and original CLUT stay intact.
- */
-static int loadLayer(GSTEXTURE *tex,const char *name) {
-  char path[PATH_MAX+1];
-  const char *root=lunaLauncherDirectory();
-  if (!root || !*root) return -1;
-  int length=snprintf(path,sizeof(path),"%sPSBBN-Nexus/%s",root,name);
-  if(length<0 || (size_t)length>=sizeof(path))return -1;
-  FILE *f=fopen(path,"rb");
-  if(!f)return -1;
-  unsigned char h[64];
-  if(fread(h,1,sizeof(h),f)!=sizeof(h) || memcmp(h,"TIM2",4) ||
-     h[4]!=4 || h[5]!=0 || little16(h+6)!=1 ||
-     little32(h+16)!=48+LAYER_BYTES+CLUT_BYTES ||
-     little32(h+20)!=CLUT_BYTES || little32(h+24)!=LAYER_BYTES ||
-     little16(h+28)!=48 || little16(h+30)!=16 || h[33]!=1 ||
-     h[34]!=3 || h[35]!=4 || little16(h+36)!=LAYER_W || little16(h+38)!=LAYER_H) {
-    fclose(f);return -1;
-  }
-  /* DMAC reads aligned transfers; allow padding past the small 16-entry CLUT. */
+/* Each ATM1 stream inflates directly into its final aligned texture buffer.
+ * The TIM2 headers are checked by the packer. Indices and CLUT remain intact. */
+static int loadLayer(GSTEXTURE *tex,const unsigned char *src,uint32_t length) {
   unsigned char *data=memalign(128,LAYER_BYTES+128);
-  if(!data){fclose(f);return -1;}
+  if(!data)return -1;
   memset(data+LAYER_BYTES,0,128);
-  int valid=fread(data,1,LAYER_BYTES+CLUT_BYTES,f)==LAYER_BYTES+CLUT_BYTES &&
-            fgetc(f)==EOF && !ferror(f);
-  fclose(f);
-  if(!valid){free(data);return -1;}
+  uLongf bytes=LAYER_BYTES+CLUT_BYTES;
+  if(uncompress(data,&bytes,src,length)!=Z_OK || bytes!=LAYER_BYTES+CLUT_BYTES) {
+    free(data);return -1;
+  }
   *tex=(GSTEXTURE){.Width=LAYER_W,.Height=LAYER_H,.PSM=GS_PSM_T4,
       .Mem=(u32*)data,.Clut=(u32*)(data+LAYER_BYTES),.ClutPSM=GS_PSM_CT32,
       .ClutStorageMode=GS_CLUT_STORAGE_CSM1,.Filter=GS_FILTER_LINEAR,.Delayed=GS_SETTING_ON};
   return 0;
 }
 
-/* The supplied stock cloud pattern is already RGBA8888 with GS-range alpha.
- * Keep all four channels and the full 256 x 256 resolution intact. */
-static int loadCloud(void) {
-  char path[PATH_MAX+1];
-  int length=snprintf(path,sizeof(path),"%sPSBBN-Nexus/cloud_pattern_0000.raw",lunaLauncherDirectory());
-  if(length<0 || (size_t)length>=sizeof(path))return -1;
-  FILE *f=fopen(path,"rb");if(!f)return -1;
-  const size_t bytes=CLOUD_SIZE*CLOUD_SIZE*4;
-  u32 *pixels=memalign(128,bytes);
-  if(!pixels){fclose(f);return -1;}
-  int valid=fread(pixels,1,bytes,f)==bytes && fgetc(f)==EOF && !ferror(f);
-  fclose(f);
-  if(valid)for(size_t i=0;i<bytes/4;i++)if((pixels[i]>>24)>128){valid=0;break;}
-  if(!valid){free(pixels);return -1;}
+static int loadCloud(const unsigned char *src,uint32_t length) {
+  const size_t count=CLOUD_SIZE*CLOUD_SIZE;
+  u32 *pixels=memalign(128,count*sizeof(*pixels));
+  if(!pixels)return -1;
+  unsigned char *ga=(unsigned char *)pixels;
+  uLongf bytes=count*2;
+  if(uncompress(ga,&bytes,src,length)!=Z_OK || bytes!=count*2) {
+    free(pixels);return -1;
+  }
+  // Reverse the row differences, then expand in place without overwriting
+  // unread gray/alpha pairs. Alpha is already in the GS range.
+  for(size_t i=CLOUD_SIZE*2;i<count*2;i++)ga[i]+=ga[i-CLOUD_SIZE*2];
+  for(size_t i=count;i-- > 0;) {
+    u32 gray=ga[2*i], alpha=ga[2*i+1];
+    pixels[i]=gray*0x010101u | (alpha<<24);
+  }
   cloud=(GSTEXTURE){.Width=CLOUD_SIZE,.Height=CLOUD_SIZE,.PSM=GS_PSM_CT32,
       .Mem=pixels,.Filter=GS_FILTER_LINEAR,.Delayed=GS_SETTING_ON};
   return 0;
+}
+
+static int loadAtmosphere(void) {
+  const unsigned char *src=nexusAtmosphereBin;
+  size_t remaining=(uintptr_t)nexusAtmosphereBinEnd-(uintptr_t)src;
+  if(remaining<16 || memcmp(src,"ATM1",4))return -1;
+  src+=16;remaining-=16;
+  for(int i=0;i<3;i++) {
+    uint32_t length=little32(nexusAtmosphereBin+4+4*i);
+    if(!length || length>remaining)return -1;
+    if(i<2 ? loadLayer(&layers[i],src,length) : loadCloud(src,length))return -1;
+    src+=length;remaining-=length;
+  }
+  return remaining ? -1 : 0;
 }
 
 static float randomUnit(uint32_t *state) {
@@ -148,8 +145,7 @@ void uiNexusAtmosphereRelease(void) {
 }
 int uiNexusAtmospherePrepare(void) {
   if(ready)return 0;
-  if(!gsGlobal || loadLayer(&layers[0],"space_layer1.tm2") ||
-     loadLayer(&layers[1],"space_layer3.tm2") || loadCloud()) {
+  if(!gsGlobal || loadAtmosphere()) {
     uiNexusAtmosphereRelease();return -1;
   }
   seedParticles();ready=1;return 0;

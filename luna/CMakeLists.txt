@@ -110,6 +110,7 @@ set(SOURCES
   src/ui/neo.c
   src/ui/wallpapers.c
   src/ui/nexus_atmosphere.c
+  src/ui/nexus_atmosphere_asset.S
   src/ui/underground.c
   src/ui/underground_art.S
   src/ui/save_card_art.S
@@ -163,6 +164,20 @@ endif()
 
 # Create the main executable
 add_executable(${EE_BIN} ${SOURCES})
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(atmosphere_source "${CMAKE_CURRENT_SOURCE_DIR}/assets/nexus-wallpaper")
+set(atmosphere_packer "${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack-atmosphere.py")
+set(atmosphere_bin "${CMAKE_CURRENT_BINARY_DIR}/atmosphere.bin")
+add_custom_command(OUTPUT "${atmosphere_bin}"
+    COMMAND "${Python3_EXECUTABLE}" "${atmosphere_packer}" "${atmosphere_source}" "${atmosphere_bin}"
+    DEPENDS "${atmosphere_packer}" "${atmosphere_source}/space_layer1.tm2"
+            "${atmosphere_source}/space_layer3.tm2" "${atmosphere_source}/cloud_pattern_0000.raw"
+    VERBATIM
+)
+set_source_files_properties(src/ui/nexus_atmosphere_asset.S PROPERTIES
+    COMPILE_OPTIONS "-Wa,-I${CMAKE_CURRENT_BINARY_DIR}"
+    OBJECT_DEPENDS "${atmosphere_bin}"
+)
 set_source_files_properties(src/ui/psnow_ring_art.S PROPERTIES
     COMPILE_OPTIONS "-Wa,-I${CMAKE_CURRENT_SOURCE_DIR}"
     OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/psnow-ring.t8z;${CMAKE_CURRENT_SOURCE_DIR}/assets/psnow-small-ring.t8z"
