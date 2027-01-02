@@ -103,7 +103,11 @@ static volatile int collectionArtStopping;
 static uint8_t collectionArtStack[16384] __attribute__((aligned(16)));
 static uint32_t collectionArtGeneration;
 static uint8_t collectionCoverAttempted[PSBBN_COVER_CACHE_COUNT];
+// Both nonzero states are ready for display. Keep the missing-art fallback
+// visible during a retry, including across slot rotations and view handoffs.
+enum { COVER_RESOLVED = 1, COVER_MISSING_RETRYABLE = 2 };
 static uint8_t collectionCoverResolved[PSBBN_COVER_CACHE_COUNT];
+static uint32_t missingFocusSince;
 typedef struct {
   volatile int state; // 0: idle, 1: decoding, 2: ready
   volatile int cancelled;
@@ -116,6 +120,7 @@ typedef struct {
   int sourceHeight;
   int result;
   int prefetch;
+  int retry;
   int genreCover;
 } PSBBNArtJob;
 static PSBBNArtJob collectionArtJob;
@@ -1251,6 +1256,7 @@ static void stopOrbitArtWorker(void) {
 }
 
 void releasePSBBNCovers(void) {
+  missingFocusSince = 0;
   releaseCollectionCornerArt();
   clearOrbitCoverHandoffs();
   // Retain nearby artwork last, so a full window exceeds the reuse budget by
@@ -2273,6 +2279,7 @@ void refreshPSBBNCovers(TargetList *titles, int selectedTitleIdx, int previousTi
 
 static void refreshBackgroundCovers(TargetList *titles, int selectedTitleIdx,
                                     int previousTitleIdx) {
+  missingFocusSince = 0;
   int direction = lunaNavDirection(titles->total, previousTitleIdx, selectedTitleIdx);
   if (previousTitleIdx >= 0 && direction > 0 &&
       lunaNavWrap(titles->total, previousTitleIdx + 1) == selectedTitleIdx) {
@@ -2455,6 +2462,7 @@ static void swapCollectionCoverSlots(int first, int second) {
 }
 
 void remapCollectionCovers(TargetList *titles, int selectedTitleIdx) {
+  missingFocusSince = 0;
   collectionNavigationDirection = 0;
   collectionPrefetchTitles = NULL; // The filter edits the list in place.
   if (titles->total == 0) {
@@ -2522,6 +2530,51 @@ void refreshOrbitCovers(TargetList *titles, int selectedTitleIdx, int previousTi
   refreshBackgroundCovers(titles, selectedTitleIdx, previousTitleIdx);
 }
 
+typedef enum { COVER_REQUEST, COVER_PREFETCH, COVER_RETRY } CoverRequestKind;
+
+static void queueCoverJob(PSBBNArtJob *job, const char *path, uint32_t generation,
+                          int wakeSema, CoverRequestKind kind) {
+  snprintf(job->path, sizeof(job->path), "%s", path);
+  job->generation = generation;
+  job->result = -1;
+  job->cancelled = 0;
+  job->prefetch = kind == COVER_PREFETCH;
+  job->retry = kind == COVER_RETRY;
+  job->genreCover = genreCoverArt;
+  job->sourceWidth = job->sourceHeight = 0;
+  job->state = 1;
+  SignalSema(wakeSema);
+}
+
+static void retryMissingFocus(TargetList *titles, int selectedTitleIdx, int settled,
+                              PSBBNArtJob *job, uint32_t generation, int wakeSema) {
+  if (!settled || genreCoverArt ||
+      collectionCoverResolved[PSBBN_COVER_CACHE_FOCUS] != COVER_MISSING_RETRYABLE) {
+    missingFocusSince = 0;
+    return;
+  }
+  uint32_t now = uiNowMs();
+  if (!missingFocusSince) missingFocusSince = now;
+  // Let first requests finish and avoid competing with navigation.
+  if ((uint32_t)(now - missingFocusSince) < 600 || job->state != 0 ||
+      (job == &collectionArtJob && collectionFarArtJob.state != 0))
+    return;
+
+  char path[255], other[255];
+  if (collectionCoverPath(titles, selectedTitleIdx, PSBBN_COVER_CACHE_FOCUS,
+                          path, sizeof(path)) < 0)
+    return;
+  // Wrapped lists can show the same file in several slots. Spend one retry
+  // per cached path, even if the file is genuinely absent.
+  for (int i = 0; i < PSBBN_COVER_CACHE_COUNT; i++)
+    if (collectionCoverResolved[i] == COVER_MISSING_RETRYABLE &&
+        collectionCoverPath(titles, selectedTitleIdx, i, other, sizeof(other)) == 0 &&
+        !strcmp(path, other))
+      collectionCoverResolved[i] = COVER_RESOLVED;
+  missingFocusSince = 0;
+  queueCoverJob(job, path, generation, wakeSema, COVER_RETRY);
+}
+
 static void serviceBackgroundCovers(TargetList *titles, int selectedTitleIdx,
                                     PSBBNArtJob *job, uint32_t generation,
                                     int wakeSema, const uint8_t *priority,
@@ -2546,14 +2599,17 @@ static void serviceBackgroundCovers(TargetList *titles, int selectedTitleIdx,
       // them together before either worker can schedule another copy.
       for (int p = 0; p < PSBBN_COVER_CACHE_COUNT; p++) {
         int i = priority[p];
-        if (collectionCoverResolved[i] ||
+        // A successful retry can replace an already displayed fallback.
+        if ((collectionCoverResolved[i] && (!job->retry || psbbnCoverLoaded[i] || job->result != 0)) ||
             collectionCoverPath(titles, selectedTitleIdx, i, path, sizeof(path)) < 0 ||
             strcmp(path, job->path) != 0)
           continue;
         if (reuseCollectionCover(i, job->path))
           continue;
         if (job->result != 0) {
-          collectionCoverAttempted[i] = collectionCoverResolved[i] = 1;
+          collectionCoverAttempted[i] = 1;
+          collectionCoverResolved[i] = job->genreCover || job->retry
+              ? COVER_RESOLVED : COVER_MISSING_RETRYABLE;
           continue;
         }
         CollectionArtPixels pixels = {job->sourcePixels, job->previewPixels,
@@ -2599,15 +2655,7 @@ static void serviceBackgroundCovers(TargetList *titles, int selectedTitleIdx,
     if (collectionReuseCache.bytes && collectionArtReuseContains(&collectionReuseCache, path))
       continue;
     collectionCoverAttempted[i] = 1;
-    snprintf(job->path, sizeof(job->path), "%s", path);
-    job->generation = generation;
-    job->result = -1;
-    job->cancelled = 0;
-    job->prefetch = 0;
-    job->genreCover = genreCoverArt;
-    job->sourceWidth = job->sourceHeight = 0;
-    job->state = 1;
-    SignalSema(wakeSema);
+    queueCoverJob(job, path, generation, wakeSema, COVER_REQUEST);
     break;
   }
 }
@@ -2637,15 +2685,7 @@ static void serviceCollectionForwardPrefetch(TargetList *titles, int selectedTit
                  PSBBN_THUMBNAIL_SIZE * PSBBN_THUMBNAIL_SIZE + 1U) * sizeof(PSBBNPixel);
     if (!collectionArtPreparePrefetch(&collectionReuseCache, path, minimum)) return;
     collectionArtPrefetchAttempt(&collectionReuseCache, path, 1);
-    snprintf(job->path, sizeof(job->path), "%s", path);
-    job->generation = collectionArtGeneration;
-    job->result = -1;
-    job->cancelled = 0;
-    job->prefetch = 1;
-    job->genreCover = genreCoverArt;
-    job->sourceWidth = job->sourceHeight = 0;
-    job->state = 1;
-    SignalSema(wakeSema);
+    queueCoverJob(job, path, collectionArtGeneration, wakeSema, COVER_PREFETCH);
     return;
   }
 }
@@ -2726,6 +2766,9 @@ static int serviceCollectionCoversInternal(TargetList *titles, int selectedTitle
                               collectionArtGeneration, collectionFarArtWakeSema,
                               urgent ? nearPriority : farPriority, &collectionArtJob,
                               collectionArtForeground, requestCount);
+    retryMissingFocus(titles, selectedTitleIdx,
+                      collectionArtForeground && !entering && !fastScrolling && !flowOffset,
+                      &collectionArtJob, collectionArtGeneration, collectionArtWakeSema);
     serviceCollectionForwardPrefetch(titles, selectedTitleIdx, entering);
   } else if (titles->total > 0) {
     // If worker creation failed, yield to the drawing loop after one load.
@@ -2767,6 +2810,8 @@ void serviceOrbitCovers(TargetList *titles, int selectedTitleIdx) {
     serviceBackgroundCovers(titles, selectedTitleIdx, &orbitArtJob,
                             orbitArtGeneration, orbitArtWakeSema, priority, NULL, 1,
                             PSBBN_COVER_CACHE_COUNT);
+    retryMissingFocus(titles, selectedTitleIdx, 1, &orbitArtJob,
+                      orbitArtGeneration, orbitArtWakeSema);
   }
 }
 
